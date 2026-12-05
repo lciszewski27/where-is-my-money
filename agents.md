@@ -99,6 +99,10 @@ domain/
     ├── GetPersonDetailUseCase.kt       # combine(person, debts) → PersonDetailData
     └── CurrencyConversionUseCase.kt    # Pure engine: convert, setRate, formatAmount
 
+domain/util/
+├── MoneyFormatter.kt   # Single minor-units → display formatter (scale-aware)
+├── MoneyInput.kt       # Parse/format input fields, per-currency scale
+
 ui/
 ├── components/
 │   ├── PersonAvatar.kt           # Deterministic colour from seed, shows first initial
@@ -141,9 +145,12 @@ ui/
 - ViewModel functions take `onEvent(event: UiEvent)`, routing via `when` expression.
 
 ### Currency model
-- All amounts stored as **Long in minor units (cents)** — always.
-- `Debt.majorAmount` computed property: `amountCents / 100.0`.
-- `CurrencyConversionUseCase.formatAmount()` for display.
+- All amounts stored as **Long in minor units** — always.
+- The number of minor units per major is **currency-dependent**: `CurrencyInfo.minorPerMajor` is 1 for JPY/HUF, 100 for most others. Never divide by a literal 100.
+- `MoneyFormatter` (domain/util) is the single display path: `format(cents, currency)` / `formatWithSymbol(...)` scale by `minorPerMajor` and omit the fractional part when there is none. `CurrencyConversionUseCase.formatAmount()` delegates to it.
+- `MoneyInput.parseInputToCents(text, currency)` takes the currency, so "1000" is 1000 JPY but 100000 cents of a /100 currency. `formatCentsForInput(cents, currency)` mirrors it.
+- `CurrencyConversionUseCase.convert()` applies the minor-unit scales: `cents × rate × toScale / fromScale`, since rates are major-unit values.
+- When no rate connects the entered currency to the primary currency, `AddDebtUiState.missingConversionRate` drives an in-sheet warning; aggregates otherwise add that amount 1:1.
 
 ### Database
 - Room entities are also `@Serializable` for the JSON backup feature.

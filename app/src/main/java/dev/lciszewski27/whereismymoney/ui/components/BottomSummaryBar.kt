@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.lciszewski27.whereismymoney.domain.model.CurrencyInfo
 import dev.lciszewski27.whereismymoney.domain.model.DashboardSummary
 import dev.lciszewski27.whereismymoney.ui.theme.LocalAnimationsEnabled
 import dev.lciszewski27.whereismymoney.ui.theme.MoneySpacing
@@ -43,7 +42,6 @@ fun BottomSummaryBar(
     summary: DashboardSummary,
     modifier: Modifier = Modifier
 ) {
-    val currencySymbol = CurrencyInfo.fromCode(summary.primaryCurrency).symbol
     val animationsEnabled = LocalAnimationsEnabled.current
 
     Surface(
@@ -66,7 +64,7 @@ fun BottomSummaryBar(
                 MetricItem(
                     label = "They Owe Me",
                     amountCents = summary.totalReceivablesCents,
-                    currencySymbol = currencySymbol,
+                    currency = summary.primaryCurrency,
                     isPositive = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -82,7 +80,7 @@ fun BottomSummaryBar(
                 MetricItem(
                     label = "I Owe Them",
                     amountCents = summary.totalPayablesCents,
-                    currencySymbol = currencySymbol,
+                    currency = summary.primaryCurrency,
                     isPositive = false,
                     modifier = Modifier.weight(1f)
                 )
@@ -97,7 +95,7 @@ fun BottomSummaryBar(
                 MetricItem(
                     label = "Net",
                     amountCents = summary.netBalanceCents,
-                    currencySymbol = currencySymbol,
+                    currency = summary.primaryCurrency,
                     isPositive = summary.netBalanceCents >= 0,
                     modifier = Modifier.weight(1f)
                 )
@@ -129,7 +127,7 @@ fun BottomSummaryBar(
 private fun MetricItem(
     label: String,
     amountCents: Long,
-    currencySymbol: String,
+    currency: String,
     isPositive: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -157,7 +155,7 @@ private fun MetricItem(
 
         AnimatedAmountText(
             amountCents = amountCents,
-            currencySymbol = currencySymbol,
+            currency = currency,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )

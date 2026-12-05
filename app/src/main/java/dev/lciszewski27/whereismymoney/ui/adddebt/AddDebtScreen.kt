@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PersonAdd
@@ -46,6 +47,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -160,6 +162,47 @@ fun AddDebtSheetContent(
                 onCurrencySelected = { onEvent(AddDebtUiEvent.CurrencyChanged(it)) },
                 modifier = Modifier.weight(1f)
             )
+        }
+
+        // ── Missing Conversion Rate Warning ───────────────────────────
+        // The user is recording in a currency that totals cannot convert
+        // into, so it would be added 1:1 — warn before they save.
+        if (uiState.missingConversionRate && uiState.conversionTargetCurrency != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        horizontal = MoneySpacing.md,
+                        vertical = MoneySpacing.sm
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(MoneySpacing.sm)
+                ) {
+                    Icon(
+                        Icons.Filled.CurrencyExchange,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "No ${uiState.currency} → ${uiState.conversionTargetCurrency} rate set",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Text(
+                            text = "This debt will be counted 1:1 in totals. " +
+                                    "Add the rate in Settings → Exchange Rates to convert it.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
         }
 
         // ── Contact Selector ──────────────────────────────────────────
@@ -510,7 +553,7 @@ private fun SplitPersonSelector(
                     if (checked) {
                         val share = shareById[person.id] ?: 0L
                         Text(
-                            text = "${MoneyInput.formatCentsForInput(share)} $currencySymbol",
+                            text = "${MoneyInput.formatCentsForInput(share, uiState.currency)} $currencySymbol",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary

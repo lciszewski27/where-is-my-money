@@ -27,6 +27,17 @@ data class AddDebtUiState(
     val editDebtId: String? = null,
     /** True while [AddDebtUiEvent.SaveDebt] is being persisted. */
     val isSaving: Boolean = false,
+    /**
+     * Target currency totals convert into (the primary currency). Null when
+     * the user is entering in the primary currency itself — then no
+     * conversion happens and no rate warning is needed.
+     */
+    val conversionTargetCurrency: String? = null,
+    /**
+     * True when [currency] differs from [conversionTargetCurrency] but no
+     * exchange rate connects them, so totals would silently treat them 1:1.
+     */
+    val missingConversionRate: Boolean = false,
     // ── Group split ──────────────────────────────────────────────
     /** When true, the total is split equally across [splitPersonIds]. */
     val splitMode: Boolean = false,

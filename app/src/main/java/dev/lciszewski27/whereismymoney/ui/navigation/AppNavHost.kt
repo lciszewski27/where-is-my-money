@@ -17,12 +17,12 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +32,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lciszewski27.whereismymoney.WhereIsMyMoneyApp
 import dev.lciszewski27.whereismymoney.ui.adddebt.AddDebtSheetContent
 import dev.lciszewski27.whereismymoney.ui.adddebt.AddDebtViewModel
@@ -72,13 +73,17 @@ fun AppNavHost(
             }
         }
     )
-    val dashboardUiState by dashboardViewModel.uiState.collectAsState()
+    val dashboardUiState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
 
     // ── Add Debt Bottom Sheet state ──────────────────────────────────
-    var showAddDebtSheet by remember { mutableStateOf(false) }
-    var editingDebtId by remember { mutableStateOf<String?>(null) }
-    var initialPersonId by remember { mutableStateOf<String?>(null) }
-    var initialDebtType by remember {
+    // rememberSaveable: these drive an overlay holding unsaved input, so a
+    // rotation must reopen the sheet rather than drop the form. The enums
+    // are saveable by their name; the nonce stays in memory (a re-created VM
+    // after process death is fresh anyway).
+    var showAddDebtSheet by rememberSaveable { mutableStateOf(false) }
+    var editingDebtId by rememberSaveable { mutableStateOf<String?>(null) }
+    var initialPersonId by rememberSaveable { mutableStateOf<String?>(null) }
+    var initialDebtType by rememberSaveable {
         mutableStateOf<dev.lciszewski27.whereismymoney.domain.model.DebtType?>(
             null
         )
@@ -133,6 +138,7 @@ fun AppNavHost(
                     return AddDebtViewModel(
                         repository = app.repository,
                         preferences = app.preferences,
+                        currencyConversion = app.currencyConversion,
                         editDebtId = editingDebtId,
                         initialPersonId = initialPersonId,
                         initialDebtType = initialDebtType
@@ -148,7 +154,7 @@ fun AppNavHost(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
         )
-        val addDebtUiState by addDebtViewModel.uiState.collectAsState()
+        val addDebtUiState by addDebtViewModel.uiState.collectAsStateWithLifecycle()
 
         LaunchedEffect(Unit) {
             addDebtViewModel.dismiss.collect {
@@ -268,7 +274,7 @@ fun AppNavHost(
                     }
                 }
             )
-            val personDetailUiState by personDetailViewModel.uiState.collectAsState()
+            val personDetailUiState by personDetailViewModel.uiState.collectAsStateWithLifecycle()
 
             // Handle share intent for reminders
             LaunchedEffect(Unit) {
@@ -323,7 +329,7 @@ fun AppNavHost(
                     }
                 }
             )
-            val settingsUiState by settingsViewModel.uiState.collectAsState()
+            val settingsUiState by settingsViewModel.uiState.collectAsStateWithLifecycle()
 
             SettingsScreen(
                 uiState = settingsUiState,

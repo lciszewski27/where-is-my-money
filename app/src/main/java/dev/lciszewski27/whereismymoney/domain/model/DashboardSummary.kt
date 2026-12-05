@@ -1,5 +1,7 @@
 package dev.lciszewski27.whereismymoney.domain.model
 
+import dev.lciszewski27.whereismymoney.domain.util.MoneyFormatter
+
 /**
  * Aggregated dashboard summary computed from all unsettled debts.
  */
@@ -12,7 +14,13 @@ data class DashboardSummary(
     val totalActiveDebts: Int = 0,
     val activeCurrencies: Set<String> = emptySet()
 ) {
-    val netBalanceMajor: Double get() = netBalanceCents / 100.0
-    val totalReceivablesMajor: Double get() = totalReceivablesCents / 100.0
-    val totalPayablesMajor: Double get() = totalPayablesCents / 100.0
+    // Minor-unit -> major conversions are currency-dependent (see
+    // MoneyFormatter); nothing should scale by a hardcoded 100. These were
+    // unused leftovers that implied all currencies have two decimals.
+    val netBalanceMajor: Double
+        get() = netBalanceCents / MoneyFormatter.minorPerMajorOf(primaryCurrency).toDouble()
+    val totalReceivablesMajor: Double
+        get() = totalReceivablesCents / MoneyFormatter.minorPerMajorOf(primaryCurrency).toDouble()
+    val totalPayablesMajor: Double
+        get() = totalPayablesCents / MoneyFormatter.minorPerMajorOf(primaryCurrency).toDouble()
 }

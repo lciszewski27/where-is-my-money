@@ -2,6 +2,7 @@ package dev.lciszewski27.whereismymoney.domain.usecase
 
 import dev.lciszewski27.whereismymoney.domain.model.CurrencyInfo
 import dev.lciszewski27.whereismymoney.domain.model.ExchangeRate
+import dev.lciszewski27.whereismymoney.domain.util.MoneyFormatter
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToLong
 
@@ -23,11 +24,18 @@ class CurrencyConversionUseCase {
     /**
      * Convert [cents] in [fromCurrency] to the equivalent cents in [toCurrency].
      * Fallback to 1:1 if no rate is found.
+     *
+     * Rates express major-unit value (1 USD = 4 PLN), so the minor-unit
+     * counts are applied explicitly: 1000 JPY (scale 1) at rate 0.025 is
+     * 25 major PLN, i.e. 2500 PLN cents. Skipping this made JPY/HUF amounts
+     * 100x off after conversion.
      */
     fun convert(cents: Long, fromCurrency: String, toCurrency: String): Long {
         if (fromCurrency == toCurrency) return cents
         val rate = findRate(fromCurrency, toCurrency) ?: 1.0
-        return (cents * rate).roundToLong()
+        val fromScale = MoneyFormatter.minorPerMajorOf(fromCurrency).toDouble()
+        val toScale = MoneyFormatter.minorPerMajorOf(toCurrency).toDouble()
+        return (cents * rate * toScale / fromScale).roundToLong()
     }
 
     /**
@@ -79,11 +87,9 @@ class CurrencyConversionUseCase {
     /** Format amount with the proper currency symbol. */
     fun formatAmount(cents: Long, currency: String, includeCode: Boolean = false): String {
         val info = CurrencyInfo.fromCode(currency)
-        val major = cents / 100.0
-        // Pin the locale: the app always shows dot-decimal money, so a
-        // comma-decimal device locale must not change the string (and the
-        // replace(',', '.') below would corrupt thousands grouping).
-        val formatted = String.format(java.util.Locale.ROOT, "%.2f", major)
+        // Delegate to MoneyFormatter so the decimal count follows the
+        // currency (JPY has none) instead of a hardcoded %.2f.
+        val formatted = MoneyFormatter.format(cents, currency)
         return if (includeCode) "$formatted ${info.code}" else "$formatted ${info.symbol}"
     }
 }
