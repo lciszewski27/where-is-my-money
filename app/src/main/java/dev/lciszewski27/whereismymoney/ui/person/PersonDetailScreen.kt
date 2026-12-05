@@ -193,7 +193,7 @@ fun PersonDetailScreen(
 
             LaunchedEffect(payoffCents) {
                 if (MoneyInput.parseInputToCents(amountText) != payoffCents) {
-                    amountText = if (payoffCents == 0L) "" else (payoffCents / 100.0).toString()
+                    amountText = if (payoffCents == 0L) "" else MoneyInput.formatCentsForInput(payoffCents)
                 }
             }
 
@@ -225,7 +225,7 @@ fun PersonDetailScreen(
                                 )
                                 Spacer(Modifier.height(MoneySpacing.xxs))
                                 Text(
-                                    text = "Original amount: ${debt.amountCents / 100.0}$currencySymbol",
+                                    text = "Original amount: ${MoneyInput.formatCentsForInput(debt.amountCents)}$currencySymbol",
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = if (debt.type == DebtType.THEY_OWE_ME)
@@ -330,7 +330,7 @@ fun PersonDetailScreen(
                                     Column {
                                         Text("Paying", style = MaterialTheme.typography.labelSmall)
                                         Text(
-                                            "${payoffCents / 100.0}$currencySymbol",
+                                            "${MoneyInput.formatCentsForInput(payoffCents)}$currencySymbol",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.tertiary
@@ -342,7 +342,7 @@ fun PersonDetailScreen(
                                             style = MaterialTheme.typography.labelSmall
                                         )
                                         Text(
-                                            "${(debt.amountCents - payoffCents) / 100.0}$currencySymbol",
+                                            "${MoneyInput.formatCentsForInput(debt.amountCents - payoffCents)}$currencySymbol",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
