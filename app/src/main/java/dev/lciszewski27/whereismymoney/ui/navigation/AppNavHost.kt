@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,14 +83,24 @@ fun AppNavHost(
             null
         )
     }
+    // Bumped on every open so the AddDebt ViewModel is fresh each session.
+    var sheetSessionId by remember { mutableIntStateOf(0) }
+    fun openAddDebtSheet(
+        editId: String?,
+        personId: String?,
+        type: dev.lciszewski27.whereismymoney.domain.model.DebtType?
+    ) {
+        editingDebtId = editId
+        initialPersonId = personId
+        initialDebtType = type
+        sheetSessionId++
+        showAddDebtSheet = true
+    }
 
     // Collect navigation events
     LaunchedEffect(Unit) {
         dashboardViewModel.navigateToAddDebt.collect { params ->
-            editingDebtId = null
-            initialPersonId = params?.first
-            initialDebtType = params?.second
-            showAddDebtSheet = true
+            openAddDebtSheet(editId = null, personId = params?.first, type = params?.second)
         }
     }
     LaunchedEffect(Unit) {
@@ -110,8 +121,12 @@ fun AppNavHost(
 
     // ── Add Debt ViewModel (only when sheet is shown) ────────────────
     val addDebtViewModel: AddDebtViewModel? = if (showAddDebtSheet) {
+        // The key includes a per-open nonce: viewModel() here is Activity-scoped,
+//        // so a deterministic key would hand back the previous session's VM with
+//        // its half-filled form (and open the sheet pre-filled with the last
+//        // amount, where a second Save silently duplicates the debt).
         viewModel(
-            key = "add_debt_${editingDebtId ?: "new"}_${initialPersonId ?: "none"}_${initialDebtType ?: "none"}",
+            key = "add_debt_${editingDebtId ?: "new"}_${initialPersonId ?: "none"}_${initialDebtType ?: "none"}_$sheetSessionId",
             factory = object : androidx.lifecycle.ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
@@ -180,6 +195,16 @@ fun AppNavHost(
                         context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
                     if (json != null) {
                         app.backupService.importFromJson(json)
+                    }
+                }.onFailure {
+                    // A rejected backup silently doing nothing is worse than
+                    // the raw exception; tell the user the import failed.
+                    kotlinx.coroutines.withContext(Dispatchers.Main) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Import failed: ${it.message ?: "invalid backup file"}",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
             }
@@ -264,19 +289,13 @@ fun AppNavHost(
 
             LaunchedEffect(Unit) {
                 personDetailViewModel.navigateToAddDebt.collect { personId ->
-                    editingDebtId = null
-                    initialPersonId = personId
-                    initialDebtType = null
-                    showAddDebtSheet = true
+                    openAddDebtSheet(editId = null, personId = personId, type = null)
                 }
             }
 
             LaunchedEffect(Unit) {
                 personDetailViewModel.navigateToEditDebt.collect { debtId ->
-                    editingDebtId = debtId
-                    initialPersonId = null
-                    initialDebtType = null
-                    showAddDebtSheet = true
+                    openAddDebtSheet(editId = debtId, personId = null, type = null)
                 }
             }
 

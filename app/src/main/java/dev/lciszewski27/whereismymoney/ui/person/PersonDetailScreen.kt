@@ -222,8 +222,16 @@ fun PersonDetailScreen(
         val debt = uiState.debts.find { it.id == splitPayoffDebtId }
         if (debt != null) {
             val currencySymbol = CurrencyInfo.fromCode(debt.currency).symbol
-            var payoffCents by remember { mutableLongStateOf(0L) }
-            var amountText by remember { mutableStateOf("") }
+            // Keyed on the debt: the dialog block stays composed across debt
+            // list refreshes, so unkeyed state could carry an amount larger
+            // than the newly selected debt into the next dialog.
+            val debtId = debt.id
+            var payoffCents by remember(debtId) { mutableLongStateOf(0L) }
+            var amountText by remember(debtId) { mutableStateOf("") }
+            // A refresh while the dialog is open must not leave the payoff
+            // above the current original amount (that renders a negative
+            // Remaining and is silently treated as a full settle).
+            val clampedPayoff = payoffCents.coerceIn(0L, debt.amountCents)
 
             LaunchedEffect(payoffCents) {
                 if (MoneyInput.parseInputToCents(amountText) != payoffCents) {
@@ -285,13 +293,23 @@ fun PersonDetailScreen(
                             // onValueChange, so the equality guard never fights
                             // the finger.
                             LaunchedEffect(sliderFraction) {
-                                if (sliderState.value != sliderFraction) {
+                                // Skip while a finger owns the thumb. The
+                                // round-trip through cents loses up to one
+                                // cent, so writing back mid-drag made the
+                                // thumb jitter and could cancel the gesture.
+                                if (!sliderState.isDragging &&
+                                    sliderState.value != sliderFraction
+                                ) {
                                     sliderState.value = sliderFraction
                                 }
                             }
                             Slider(
                                 state = sliderState,
-                                onValueChange = { payoffCents = (it * debt.amountCents).toLong() },
+                                onValueChange = {
+                                    // round, don't truncate: truncation biases
+                                    // every payoff one cent down.
+                                    payoffCents = kotlin.math.round(it * debt.amountCents).toLong()
+                                },
                                 colors = SliderDefaults.colors(
                                     thumbColor = MaterialTheme.colorScheme.primary,
                                     activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -376,7 +394,7 @@ fun PersonDetailScreen(
                                             style = MaterialTheme.typography.labelSmall
                                         )
                                         Text(
-                                            "${MoneyInput.formatCentsForInput(debt.amountCents - payoffCents)}$currencySymbol",
+                                            "${MoneyInput.formatCentsForInput((debt.amountCents - clampedPayoff).coerceAtLeast(0L))}$currencySymbol",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
@@ -404,7 +422,7 @@ fun PersonDetailScreen(
                     Button(
                         onClick = {
                             if (payoffCents > 0) {
-                                onEvent(PersonDetailUiEvent.PartialSettle(debt.id, payoffCents))
+                                onEvent(PersonDetailUiEvent.PartialSettle(debt.id, clampedPayoff))
                                 splitPayoffDebtId = null
                             }
                         },

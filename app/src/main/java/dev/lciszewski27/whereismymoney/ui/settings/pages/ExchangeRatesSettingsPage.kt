@@ -61,7 +61,7 @@ internal fun ExchangeRatesSettingsPage(
     val editing = rateToEdit
     if (editing != null) {
         var rateText by remember(editing) { mutableStateOf(formatRate(editing.rate)) }
-        val parsed = rateText.toDoubleOrNull()
+        val parsed = rateText.replace(',', '.').toDoubleOrNull()
         val valid = parsed != null && parsed > 0 && parsed.isFinite()
         AlertDialog(
             onDismissRequest = { rateToEdit = null },
@@ -96,7 +96,7 @@ internal fun ExchangeRatesSettingsPage(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val amount = rateText.toDoubleOrNull()
+                        val amount = rateText.replace(',', '.').toDoubleOrNull()
                         if (amount != null && amount > 0 && amount.isFinite()) {
                             onEvent(
                                 SettingsUiEvent.AddExchangeRate(
@@ -197,7 +197,13 @@ internal fun ExchangeRatesSettingsPage(
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = "1 ${rate.toCurrency} ≈ ${formatRate(1.0 / rate.rate)} ${rate.fromCurrency}",
+                                    // Guard the reciprocal: a zero rate can arrive via an
+                                    // imported backup and would render "∞".
+                                    text = if (rate.rate > 0.0) {
+                                        "1 ${rate.toCurrency} ≈ ${formatRate(1.0 / rate.rate)} ${rate.fromCurrency}"
+                                    } else {
+                                        "1 ${rate.toCurrency} ≈ — ${rate.fromCurrency}"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

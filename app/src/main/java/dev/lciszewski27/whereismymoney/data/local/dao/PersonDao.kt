@@ -27,7 +27,11 @@ interface PersonDao {
     @Query("SELECT * FROM persons WHERE name LIKE '%' || :query || '%' ORDER BY name ASC")
     fun search(query: String): Flow<List<PersonEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Must NOT be REPLACE: SQLite implements REPLACE as DELETE+INSERT, and the
+// debts/payments tables cascade on person delete — a same-id insert would
+// silently wipe the person's whole ledger. Callers create fresh UUIDs, so a
+// duplicate id is a bug worth failing on.
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(person: PersonEntity)
 
     @Update

@@ -206,7 +206,10 @@ class PersonDetailViewModel(
             is PersonDetailUiEvent.UpdatePerson -> {
                 viewModelScope.launch {
                     val person = repository.getPerson(personId) ?: return@launch
-                    repository.insertPerson(
+                    // updatePerson, not insertPerson: a REPLACE insert would
+                    // delete the person row and cascade-wipe their debts and
+                    // payment history just to rename them.
+                    repository.updatePerson(
                         person.copy(
                             name = event.name,
                             colorSeed = event.colorSeed

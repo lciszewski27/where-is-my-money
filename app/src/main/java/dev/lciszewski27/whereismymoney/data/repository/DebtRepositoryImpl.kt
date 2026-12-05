@@ -91,10 +91,14 @@ class DebtRepositoryImpl(
         personDao.observeAll().map { list -> list.map { it.toDomain() } }
 
     override fun observePersonsWithBalance(primaryCurrency: String): Flow<List<Person>> {
+        // Include the rate table: a changed rate must recompute balances.
+        // Without it these totals keep showing conversions from the old
+        // rates until some unrelated debt/person row happens to change.
         return combine(
             personDao.observeAll(),
-            debtDao.observeActive()
-        ) { personEntities, debtEntities ->
+            debtDao.observeActive(),
+            exchangeRateDao.observeAll()
+        ) { personEntities, debtEntities, _ ->
             val debtsByPerson = debtEntities.groupBy { it.personId }
             
             personEntities.map { personEntity ->
@@ -133,6 +137,9 @@ class DebtRepositoryImpl(
 
     override suspend fun insertPerson(person: Person) =
         personDao.insert(person.toEntity())
+
+    override suspend fun updatePerson(person: Person) =
+        personDao.update(person.toEntity())
 
     override suspend fun deletePerson(id: String) =
         personDao.deleteById(id)
@@ -177,13 +184,23 @@ class DebtRepositoryImpl(
     override suspend fun insertCategory(category: Category) =
         categoryDao.insert(category.toEntity())
 
-    override suspend fun deleteCategory(id: String) =
+    override suspend fun deleteCategory(id: String) {
+        // Debts keep a nullable categoryId with no FK, so deleting the
+        // category alone leaves a dangling id: those debts vanish into a
+        // null bucket now, and would silently re-attach to any future
+        // category reusing the same id (e.g. from an imported backup).
+        debtDao.clearCategory(id)
         categoryDao.deleteById(id)
+    }
 
     // ── Aggregates ───────────────────────────────────────────────────
 
     override fun observeDashboardSummary(primaryCurrency: String): Flow<DashboardSummary> {
-        return debtDao.observeActive().map { entities ->
+        // Rate changes must re-emit so converted totals stay fresh.
+        return combine(
+            debtDao.observeActive(),
+            exchangeRateDao.observeAll()
+        ) { entities, _ ->
             val debts = entities.map { it.toDomain() }
             var receivables = 0L
             var payables = 0L
@@ -237,9 +254,17 @@ class DebtRepositoryImpl(
             } else {
                 totalActiveCents += converted
             }
-            when (debt.type) {
-                DebtType.THEY_OWE_ME -> totalReceivablesCents += converted
-                DebtType.I_OWE_THEM -> totalPayablesCents += converted
+            // Receivables/payables are *current* claims, so only active
+            // debts count. Settled debt (including the original that a
+            // partial payoff closed) is tracked separately in
+            // totalSettledCents — including it here would show the full
+            // original plus the remaining balance and contradict the
+            // dashboard, which uses active debts only.
+            if (!debt.isSettled) {
+                when (debt.type) {
+                    DebtType.THEY_OWE_ME -> totalReceivablesCents += converted
+                    DebtType.I_OWE_THEM -> totalPayablesCents += converted
+                }
             }
         }
 

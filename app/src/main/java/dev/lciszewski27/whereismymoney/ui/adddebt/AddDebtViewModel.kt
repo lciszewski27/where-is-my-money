@@ -269,9 +269,16 @@ class AddDebtViewModel(
                 )
 
                 if (state.isEditing) {
-                    // Keep the stored settlement state: editing a settled debt
-                    // must not silently reopen it or leave a phantom balance.
-                    repository.updateDebt(debt.copy(isSettled = existingToEdit?.isSettled ?: false))
+                    // Keep the stored settlement state and creation timestamp:
+                    // editing a settled debt must not silently reopen it, and
+                    // rewriting the timestamp would move the debt into the
+                    // current month in the stats trend chart.
+                    repository.updateDebt(
+                        debt.copy(
+                            isSettled = existingToEdit?.isSettled ?: false,
+                            timestamp = existingToEdit?.timestamp ?: debt.timestamp
+                        )
+                    )
                 } else {
                     repository.insertDebt(debt)
                 }

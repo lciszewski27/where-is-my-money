@@ -75,6 +75,10 @@ interface DebtDao {
     suspend fun getAllIncludingSettled(): List<DebtEntity>
 
     /** Count of debts per category. */
+    /** Clears a deleted category's id from its debts, so no dangling id remains. */
+    @Query("UPDATE debts SET categoryId = NULL WHERE categoryId = :categoryId")
+    suspend fun clearCategory(categoryId: String)
+
     @Query("SELECT categoryId, COUNT(*) AS count FROM debts WHERE isSettled = 0 GROUP BY categoryId")
     fun observeActiveCountByCategory(): Flow<List<CategoryCount>>
 

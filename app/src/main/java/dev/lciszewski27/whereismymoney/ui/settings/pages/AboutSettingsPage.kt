@@ -449,7 +449,12 @@ private fun ContributorAvatar(
 ) {
     val initial = name.firstOrNull()?.uppercase() ?: "?"
     val bgColor =
-        Color(avatarBackgrounds[kotlin.math.abs(name.hashCode()) % avatarBackgrounds.size])
+        // floorMod: abs(Int.MIN_VALUE) stays negative and would index out of bounds.
+        Color(
+            avatarBackgrounds[
+                Math.floorMod(name.hashCode().toLong(), avatarBackgrounds.size.toLong()).toInt()
+            ]
+        )
 
     if (imageUrl.isNotBlank()) {
         Box(
