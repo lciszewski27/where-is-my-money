@@ -123,6 +123,19 @@ fun AppNavHost(
             navController.navigate(Route.Stats)
         }
     }
+    // Contacts import outcome: a toast is enough, the list updates itself.
+    LaunchedEffect(Unit) {
+        dashboardViewModel.contactsImportResult.collect { result ->
+            val message = when {
+                result.added > 0 && result.skipped > 0 ->
+                    "Added ${result.added} people, skipped ${result.skipped} already tracked"
+                result.added > 0 -> "Added ${result.added} people from contacts"
+                result.skipped > 0 -> "No new people — all ${result.skipped} were already tracked"
+                else -> "No contacts with a name found"
+            }
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // ── Add Debt ViewModel (only when sheet is shown) ────────────────
     val addDebtViewModel: AddDebtViewModel? = if (showAddDebtSheet) {

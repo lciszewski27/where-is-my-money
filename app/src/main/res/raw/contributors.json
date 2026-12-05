@@ -1,7 +1,8 @@
 [
   {
     "name": "Łukasz Cisewski",
-    "imageUrl": "https://github.com/lciszewski27.png",
+    "imageUrl": "",
+    "imageDrawable": "contributor_lciszewski27",
     "role": "Developer(Mostly vibe code)",
     "githubUrl": "https://github.com/lciszewski27"
   }

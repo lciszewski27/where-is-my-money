@@ -18,7 +18,7 @@ No accounts, no sync, no analytics.
 
 ## ✨ Features
 
-*   🔒 **Privacy first:** all data lives in a local Room database. No accounts, no sync, no analytics. The app's only network use is loading contributor avatars (via Coil) on the About screen.
+*   🔒 **Privacy first:** all data lives in a local Room database. No accounts, no sync, no analytics, and **no `INTERNET` permission** — the app cannot make a network call at all. Contributor pictures and the app icon are bundled in the APK.
 *   📊 **Smart dashboard:** at-a-glance receivables, payables, and net balance. Search people instantly and filter by *All*, *They Owe Me*, or *I Owe*.
 *   🗂️ **Expandable bottom drawer:** drag up from the summary bar to reveal upcoming repayments (sorted by due date, overdue flagged) and chronological activity history. Closes via drag, outside tap, top-bar tap, or system back.
 *   👤 **Intuitive contacts:** swipe right for *They Owe Me*, swipe left for *I Owe Them*. Deterministic color avatars per person; rename or delete people (deleting cascades to their debts).
@@ -36,7 +36,8 @@ No accounts, no sync, no analytics.
 
 * No accounts, no cloud sync, no analytics or crash reporting.
 * Debts, people, categories, preferences, and backups never leave your device unless **you** export or share them.
-* The manifest declares `INTERNET` solely so Coil can fetch contributor avatar images on the About screen.
+* The manifest intentionally declares **no `INTERNET` permission**: the app cannot make a network call. Contributor pictures and the app icon ship as bundled drawables, so About renders fully offline.
+* `READ_CONTACTS` is requested only when you tap **Import from contacts**. The system picker returns just the contacts you selected, and names are stored locally like any other person.
 
 ## 🛠 Tech Stack & Architecture
 
@@ -44,7 +45,7 @@ Built with modern Android development principles, focusing on a lean APK and tra
 
 *   **Architecture:** Clean Architecture (`data`, `domain`, `ui`) & single-activity.
 *   **Dependency injection:** manual DI via the `Application` class (`WhereIsMyMoneyApp`) — no Dagger/Hilt/Koin.
-*   **UI:** Jetpack Compose (Material 3 Expressive) with Coil image loading.
+*   **UI:** Jetpack Compose (Material 3 Expressive). Images are bundled resources — no image-loading library and no network stack.
 *   **Navigation:** Navigation Compose with type-safe `@Serializable` routes (`Dashboard`, `PersonDetail(personId)`, `Settings`, `Stats`). Add/edit debt is a `ModalBottomSheet` hosted by the NavHost, not a route.
 *   **State:** per-screen immutable `UiState` + `StateFlow`, `UiEvent` sealed interfaces, one-shot effects via `SharedFlow`.
 *   **Database:** Room (KSP) with reactive `Flow`-based DAOs. Entities: `Person`, `Debt` (FK → person, `CASCADE` on delete), `Category`, `Payment` (audit ledger, FK → debt/person `CASCADE`), `ExchangeRate`. Entities are also `@Serializable` so the same models feed the JSON backup. Explicit `Migration` objects (`1→2`, `2→3`) preserve existing local data across upgrades.
@@ -58,7 +59,7 @@ Built with modern Android development principles, focusing on a lean APK and tra
 | `minSdk` / `targetSdk` / `compileSdk` | 31 / 37 / 37.2 |
 | Kotlin / JVM target | 2.4.21 / 17 (AGP 9.5.3) |
 | Gradle / Compose BOM / Material 3 | 9.9.3 / 2026.12.00 / 1.5.0 (stable) |
-| Key deps | Room, Navigation Compose, DataStore, kotlinx.serialization, Coil, AboutLibraries |
+| Key deps | Room, Navigation Compose, DataStore, kotlinx.serialization, AboutLibraries |
 
 ### Project structure
 
