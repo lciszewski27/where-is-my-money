@@ -161,7 +161,9 @@ fun AppNavHost(
     ) { uri ->
         if (uri != null) {
             scope.launch(Dispatchers.IO) {
-                app.backupService.exportToUri(context, uri)
+                // An unwritable URI or full disk must not crash the activity;
+                // the restore screen has no error state, so fail quietly.
+                runCatching { app.backupService.exportToUri(context, uri) }
             }
         }
     }
@@ -171,10 +173,14 @@ fun AppNavHost(
     ) { uri ->
         if (uri != null) {
             scope.launch(Dispatchers.IO) {
-                val json =
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
-                if (json != null) {
-                    app.backupService.importFromJson(json)
+                // Malformed JSON or an unreadable document throws inside the
+                // decoder — keep that off the main-thread crash path.
+                runCatching {
+                    val json =
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
+                    if (json != null) {
+                        app.backupService.importFromJson(json)
+                    }
                 }
             }
         }

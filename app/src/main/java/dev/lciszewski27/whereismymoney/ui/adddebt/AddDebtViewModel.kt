@@ -225,20 +225,27 @@ class AddDebtViewModel(
                 return@launch
             }
 
-            if (state.selectedPersonId == null && state.newPersonName.isBlank()) return@launch
+            // An edit never creates a person, so only a brand-new debt needs
+            // either a selected contact or a typed one.
+            val existingToEdit = if (state.isEditing) repository.getDebt(state.editDebtId ?: "") else null
+            if (!state.isEditing && state.selectedPersonId == null && state.newPersonName.isBlank()) {
+                return@launch
+            }
 
-            val personId = if (state.selectedPersonId != null) {
-                state.selectedPersonId
-            } else {
-                // Create new person
-                val newPerson = Person(
-                    id = java.util.UUID.randomUUID().toString(),
-                    name = state.newPersonName.trim(),
-                    colorSeed = System.currentTimeMillis(),
-                    createdAt = System.currentTimeMillis()
-                )
-                repository.insertPerson(newPerson)
-                newPerson.id
+            val personId = when {
+                state.isEditing -> existingToEdit?.personId ?: return@launch
+                state.selectedPersonId != null -> state.selectedPersonId
+                else -> {
+                    // Create new person
+                    val newPerson = Person(
+                        id = java.util.UUID.randomUUID().toString(),
+                        name = state.newPersonName.trim(),
+                        colorSeed = System.currentTimeMillis(),
+                        createdAt = System.currentTimeMillis()
+                    )
+                    repository.insertPerson(newPerson)
+                    newPerson.id
+                }
             }
 
             val debt = Debt(
@@ -255,7 +262,9 @@ class AddDebtViewModel(
             )
 
             if (state.isEditing) {
-                repository.updateDebt(debt)
+                // Keep the stored settlement state: editing a settled debt
+                // must not silently reopen it or leave a phantom balance.
+                repository.updateDebt(debt.copy(isSettled = existingToEdit?.isSettled ?: false))
             } else {
                 repository.insertDebt(debt)
             }

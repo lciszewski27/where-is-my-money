@@ -63,7 +63,10 @@ class CurrencyConversionUseCase {
     fun formatAmount(cents: Long, currency: String, includeCode: Boolean = false): String {
         val info = CurrencyInfo.fromCode(currency)
         val major = cents / 100.0
-        val formatted = String.format("%.2f", major).replace(',', '.')
+        // Pin the locale: the app always shows dot-decimal money, so a
+        // comma-decimal device locale must not change the string (and the
+        // replace(',', '.') below would corrupt thousands grouping).
+        val formatted = String.format(java.util.Locale.ROOT, "%.2f", major)
         return if (includeCode) "$formatted ${info.code}" else "$formatted ${info.symbol}"
     }
 }

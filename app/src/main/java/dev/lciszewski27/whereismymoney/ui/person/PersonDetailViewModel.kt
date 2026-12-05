@@ -188,11 +188,13 @@ class PersonDetailViewModel(
                                 kind = PaymentKind.PARTIAL
                             )
                         )
-                        // Create a new debt with the REMAINING amount so current balance reflects correctly
+                        // Create a new debt with the REMAINING amount so current balance
+                        // reflects correctly. Keep the original description, the
+                        // due date and the category: a partial payoff does not
+                        // turn the open balance into a different transaction.
                         val remainingDebt = debt.copy(
                             id = java.util.UUID.randomUUID().toString(),
                             amountCents = debt.amountCents - event.amountCents,
-                            description = debt.description.ifBlank { "Remaining" },
                             timestamp = System.currentTimeMillis(),
                             isSettled = false
                         )

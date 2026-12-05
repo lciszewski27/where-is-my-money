@@ -63,6 +63,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -132,7 +133,7 @@ fun PersonDetailScreen(
     // ── Edit Person Dialog ───────────────────────────────────────────
     if (showEditPersonDialog && uiState.person != null) {
         var name by remember { mutableStateOf(uiState.person.name) }
-        var colorSeed by remember { mutableStateOf(uiState.person.colorSeed) }
+        var colorSeed by remember { mutableLongStateOf(uiState.person.colorSeed) }
 
         AlertDialog(
             onDismissRequest = { showEditPersonDialog = false },
@@ -187,7 +188,7 @@ fun PersonDetailScreen(
         val debt = uiState.debts.find { it.id == splitPayoffDebtId }
         if (debt != null) {
             val currencySymbol = CurrencyInfo.fromCode(debt.currency).symbol
-            var payoffCents by remember { mutableStateOf(0L) }
+            var payoffCents by remember { mutableLongStateOf(0L) }
             var amountText by remember { mutableStateOf("") }
 
             LaunchedEffect(payoffCents) {

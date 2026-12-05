@@ -47,7 +47,7 @@ Built with modern Android development principles, focusing on a lean APK and tra
 *   **UI:** Jetpack Compose (Material 3 Expressive) with Coil image loading.
 *   **Navigation:** Navigation Compose with type-safe `@Serializable` routes (`Dashboard`, `PersonDetail(personId)`, `Settings`, `Stats`). Add/edit debt is a `ModalBottomSheet` hosted by the NavHost, not a route.
 *   **State:** per-screen immutable `UiState` + `StateFlow`, `UiEvent` sealed interfaces, one-shot effects via `SharedFlow`.
-*   **Database:** Room (KSP) with reactive `Flow`-based DAOs. Entities: `Person`, `Debt` (FK → person, `CASCADE` on delete), `Category`. Entities are also `@Serializable` so the same models feed the JSON backup. `fallbackToDestructiveMigration()` — no schema migrations (local-only app).
+*   **Database:** Room (KSP) with reactive `Flow`-based DAOs. Entities: `Person`, `Debt` (FK → person, `CASCADE` on delete), `Category`, `Payment` (audit ledger, FK → debt/person `CASCADE`), `ExchangeRate`. Entities are also `@Serializable` so the same models feed the JSON backup. Explicit `Migration` objects (`1→2`, `2→3`) preserve existing local data across upgrades.
 *   **Storage & prefs:** Jetpack DataStore Preferences (`primaryCurrency`, `dynamicColor`, theme mode, AMOLED, animations, color preset, app font) & `kotlinx.serialization` (routes + backups).
 *   **Licenses:** AboutLibraries Gradle plugin generates the in-app OSS license screen at build time.
 *   **Build:** Gradle with Kotlin DSL & Version Catalog (`gradle/libs.versions.toml`).
@@ -55,8 +55,9 @@ Built with modern Android development principles, focusing on a lean APK and tra
 | Property | Value |
 |---|---|
 | `applicationId` | `dev.lciszewski27.whereismymoney` |
-| `minSdk` / `targetSdk` / `compileSdk` | 31 / 37 / 37 |
-| Kotlin / JVM target | 2.4.20 / 17 (AGP 9.4.1) |
+| `minSdk` / `targetSdk` / `compileSdk` | 31 / 37 / 37.2 |
+| Kotlin / JVM target | 2.4.21 / 17 (AGP 9.5.3) |
+| Gradle / Compose BOM / Material 3 | 9.9.3 / 2026.12.00 / 1.5.0 (stable) |
 | Key deps | Room, Navigation Compose, DataStore, kotlinx.serialization, Coil, AboutLibraries |
 
 ### Project structure
