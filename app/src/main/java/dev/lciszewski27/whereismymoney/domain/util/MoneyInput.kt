@@ -20,12 +20,19 @@ object MoneyInput {
         val negative = normalized.startsWith("-")
         val unsigned = if (negative) normalized.drop(1) else normalized
         val parts = unsigned.split(".")
+        // multiplyExact/addExact: a very long major can overflow Long once
+        // scaled by 100, which used to wrap to a negative amount. Overflow
+        // is unparseable input, so treat it as 0 rather than a corrupt value.
         val total = when {
-            parts.size == 1 -> (parts[0].toLongOrNull() ?: 0L) * 100
+            parts.size == 1 -> parts[0].toLongOrNull()?.let { major ->
+                runCatching { Math.multiplyExact(major, 100L) }.getOrDefault(0L)
+            } ?: 0L
             parts.size == 2 -> {
                 val major = parts[0].toLongOrNull() ?: 0L
                 val minor = parts[1].take(2).padEnd(2, '0').toLongOrNull() ?: 0L
-                major * 100 + minor
+                runCatching {
+                    Math.addExact(Math.multiplyExact(major, 100L), minor)
+                }.getOrDefault(0L)
             }
             else -> 0L
         }
