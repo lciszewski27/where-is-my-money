@@ -81,6 +81,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,7 +96,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import dev.lciszewski27.whereismymoney.domain.model.CurrencyInfo
+import dev.lciszewski27.whereismymoney.domain.util.MoneyFormatter
 import dev.lciszewski27.whereismymoney.domain.model.DashboardSummary
 import dev.lciszewski27.whereismymoney.domain.model.DebtType
 import dev.lciszewski27.whereismymoney.domain.model.Person
@@ -123,8 +124,9 @@ fun DashboardScreen(
             stiffness = 300f
         ) else snap()
     )
-    var showNewPersonDialog by remember { mutableStateOf(false) }
-    var isDrawerExpanded by remember { mutableStateOf(false) }
+    // Saveable so an open dialog/drawer survives rotation.
+    var showNewPersonDialog by rememberSaveable { mutableStateOf(false) }
+    var isDrawerExpanded by rememberSaveable { mutableStateOf(false) }
 
     // System back collapses the open drawer instead of leaving the screen.
     // Drag, header tap, and outside-tap (scrim) keep working as before.
@@ -249,7 +251,6 @@ fun DashboardScreen(
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
-        val currencySymbol = CurrencyInfo.fromCode(uiState.summary.primaryCurrency).symbol
 
         // ── Box overlay: content + floating drawer ─────────────────
         Box(
@@ -319,7 +320,6 @@ fun DashboardScreen(
                             ) {
                                 SwipeablePersonCard(
                                     person = person,
-                                    currencySymbol = currencySymbol,
                                     onClick = { onEvent(DashboardUiEvent.OpenPerson(person.id)) }
                                 ) { type ->
                                     onEvent(
@@ -584,7 +584,6 @@ private fun DebtFilterChips(
 @Composable
 private fun SwipeablePersonCard(
     person: Person,
-    currencySymbol: String,
     onClick: () -> Unit,
     onQuickAdd: (DebtType) -> Unit
 ) {
@@ -658,7 +657,7 @@ private fun SwipeablePersonCard(
             }
         },
         content = {
-            PersonCard(person = person, currencySymbol = currencySymbol, onClick = onClick)
+            PersonCard(person = person, onClick = onClick)
         },
         modifier = Modifier.fillMaxWidth()
     )
@@ -668,7 +667,6 @@ private fun SwipeablePersonCard(
 @Composable
 private fun PersonCard(
     person: Person,
-    currencySymbol: String,
     onClick: () -> Unit
 ) {
     val isPositive = person.balanceCents > 0
@@ -741,14 +739,7 @@ private fun PersonCard(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = if (person.balanceCents < 0) "-${abs(person.balanceCents) / 100}.${
-                        (abs(
-                            person.balanceCents
-                        ) % 100).toString().padStart(2, '0')
-                    }$currencySymbol"
-                    else "${abs(person.balanceCents) / 100}.${
-                        (abs(person.balanceCents) % 100).toString().padStart(2, '0')
-                    }$currencySymbol",
+                    text = MoneyFormatter.formatWithSymbol(person.balanceCents, person.currency),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Black,
                     color = balanceColor

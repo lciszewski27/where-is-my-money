@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -59,7 +60,16 @@ fun SettingsScreen(
     onEvent: (SettingsUiEvent) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var currentPage by remember { mutableStateOf(SettingsPage.MAIN) }
+    // Enum is not natively saveable; persist its name so a rotation stays
+    // on the page the user was viewing instead of snapping back to MAIN.
+    var currentPage by rememberSaveable(
+        stateSaver = androidx.compose.runtime.saveable.Saver(
+            save = { it.name },
+            restore = { name ->
+                SettingsPage.entries.firstOrNull { it.name == name } ?: SettingsPage.MAIN
+            }
+        )
+    ) { mutableStateOf(SettingsPage.MAIN) }
 
     BackHandler(enabled = currentPage != SettingsPage.MAIN) {
         currentPage = SettingsPage.MAIN
