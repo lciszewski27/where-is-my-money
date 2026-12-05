@@ -47,7 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import dev.lciszewski27.whereismymoney.domain.model.CurrencyInfo
+import dev.lciszewski27.whereismymoney.domain.util.MoneyFormatter
 import dev.lciszewski27.whereismymoney.domain.model.DashboardSummary
 import dev.lciszewski27.whereismymoney.domain.model.Debt
 import dev.lciszewski27.whereismymoney.domain.model.DebtItemWithPerson
@@ -76,7 +76,6 @@ fun ExpandableBottomDrawer(
 ) {
     val density = LocalDensity.current
     val animationsEnabled = LocalAnimationsEnabled.current
-    val displayCurrency = CurrencyInfo.fromCode(summary.primaryCurrency).symbol
     var dragOffsetPx by remember { mutableFloatStateOf(0f) }
 
     val peekHeightPx = with(density) { PEEK_HEIGHT.toPx() }
@@ -150,7 +149,7 @@ fun ExpandableBottomDrawer(
                     DrawerMetric(
                         "They Owe Me",
                         summary.totalReceivablesCents,
-                        displayCurrency,
+                        summary.primaryCurrency,
                         true,
                         Modifier.weight(1f)
                     )
@@ -158,7 +157,7 @@ fun ExpandableBottomDrawer(
                     DrawerMetric(
                         "I Owe Them",
                         summary.totalPayablesCents,
-                        displayCurrency,
+                        summary.primaryCurrency,
                         false,
                         Modifier.weight(1f)
                     )
@@ -166,7 +165,7 @@ fun ExpandableBottomDrawer(
                     DrawerMetric(
                         "Net",
                         summary.netBalanceCents,
-                        displayCurrency,
+                        summary.primaryCurrency,
                         summary.netBalanceCents >= 0,
                         Modifier.weight(1f)
                     )
@@ -240,7 +239,7 @@ fun ExpandableBottomDrawer(
 private fun DrawerMetric(
     label: String,
     amountCents: Long,
-    symbol: String,
+    currency: String,
     isPositive: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -255,10 +254,8 @@ private fun DrawerMetric(
         val c = when {
             amountCents == 0L -> MaterialTheme.colorScheme.onSurface; isPositive -> MaterialTheme.colorScheme.tertiary; else -> MaterialTheme.colorScheme.error
         }
-        val s = if (amountCents < 0) "-" else "";
-        val a = abs(amountCents)
         Text(
-            "$s${a / 100}.${(a % 100).toString().padStart(2, '0')}$symbol",
+            MoneyFormatter.formatWithSymbol(amountCents, currency),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = c,
@@ -329,7 +326,6 @@ private fun RepaymentRow(item: DebtItemWithPerson, onClick: () -> Unit) {
     val d = item.debt;
     val sign = if (d.type == DebtType.THEY_OWE_ME) "+" else "-"
     val overdue = d.dueDateMillis != null && (d.dueDateMillis < System.currentTimeMillis())
-    val cur = CurrencyInfo.fromCode(d.currency).symbol
     Row(
         Modifier
             .fillMaxWidth()
@@ -383,9 +379,7 @@ private fun RepaymentRow(item: DebtItemWithPerson, onClick: () -> Unit) {
             val ac =
                 if (d.type == DebtType.THEY_OWE_ME) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error
             Text(
-                "$sign${d.amountCents / 100}.${
-                    (d.amountCents % 100).toString().padStart(2, '0')
-                }$cur",
+                "$sign${MoneyFormatter.formatWithSymbol(d.amountCents, d.currency)}",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
                 color = ac
@@ -402,7 +396,6 @@ private fun RepaymentRow(item: DebtItemWithPerson, onClick: () -> Unit) {
 @Composable
 private fun ActivityRow(item: DebtItemWithPerson, onClick: () -> Unit) {
     val d = item.debt;
-    val cur = CurrencyInfo.fromCode(d.currency).symbol
     Row(
         Modifier
             .fillMaxWidth()
@@ -451,9 +444,7 @@ private fun ActivityRow(item: DebtItemWithPerson, onClick: () -> Unit) {
                 d.isSettled -> MaterialTheme.colorScheme.outline; d.type == DebtType.THEY_OWE_ME -> MaterialTheme.colorScheme.tertiary; else -> MaterialTheme.colorScheme.error
             }
             Text(
-                "$s${d.amountCents / 100}.${
-                    (d.amountCents % 100).toString().padStart(2, '0')
-                }$cur",
+                "$s${MoneyFormatter.formatWithSymbol(d.amountCents, d.currency)}",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = ac

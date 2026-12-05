@@ -80,6 +80,7 @@ import dev.lciszewski27.whereismymoney.domain.model.DebtType
 import dev.lciszewski27.whereismymoney.domain.model.Person
 import dev.lciszewski27.whereismymoney.domain.model.Payment
 import dev.lciszewski27.whereismymoney.domain.model.PaymentKind
+import dev.lciszewski27.whereismymoney.domain.util.MoneyFormatter
 import dev.lciszewski27.whereismymoney.domain.util.MoneyInput
 import dev.lciszewski27.whereismymoney.ui.components.ExpressiveLinearProgress
 import dev.lciszewski27.whereismymoney.ui.components.PersonAvatar
@@ -234,8 +235,8 @@ fun PersonDetailScreen(
             val clampedPayoff = payoffCents.coerceIn(0L, debt.amountCents)
 
             LaunchedEffect(payoffCents) {
-                if (MoneyInput.parseInputToCents(amountText) != payoffCents) {
-                    amountText = if (payoffCents == 0L) "" else MoneyInput.formatCentsForInput(payoffCents)
+                if (MoneyInput.parseInputToCents(amountText, debt.currency) != payoffCents) {
+                    amountText = if (payoffCents == 0L) "" else MoneyInput.formatCentsForInput(payoffCents, debt.currency)
                 }
             }
 
@@ -267,7 +268,7 @@ fun PersonDetailScreen(
                                 )
                                 Spacer(Modifier.height(MoneySpacing.xxs))
                                 Text(
-                                    text = "Original amount: ${MoneyInput.formatCentsForInput(debt.amountCents)}$currencySymbol",
+                                    text = "Original amount: ${MoneyInput.formatCentsForInput(debt.amountCents, debt.currency)}$currencySymbol",
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = if (debt.type == DebtType.THEY_OWE_ME)
@@ -353,7 +354,7 @@ fun PersonDetailScreen(
                             onValueChange = {
                                 amountText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }
                                 payoffCents =
-                                    MoneyInput.parseInputToCents(amountText).coerceIn(0, debt.amountCents)
+                                    MoneyInput.parseInputToCents(amountText, debt.currency).coerceIn(0, debt.amountCents)
                             },
                             label = { Text("Amount paid") },
                             placeholder = { Text("0.00") },
@@ -382,7 +383,7 @@ fun PersonDetailScreen(
                                     Column {
                                         Text("Paying", style = MaterialTheme.typography.labelSmall)
                                         Text(
-                                            "${MoneyInput.formatCentsForInput(payoffCents)}$currencySymbol",
+                                            "${MoneyInput.formatCentsForInput(payoffCents, debt.currency)}$currencySymbol",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.tertiary
@@ -394,7 +395,7 @@ fun PersonDetailScreen(
                                             style = MaterialTheme.typography.labelSmall
                                         )
                                         Text(
-                                            "${MoneyInput.formatCentsForInput((debt.amountCents - clampedPayoff).coerceAtLeast(0L))}$currencySymbol",
+                                            "${MoneyInput.formatCentsForInput((debt.amountCents - clampedPayoff).coerceAtLeast(0L), debt.currency)}$currencySymbol",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
@@ -645,7 +646,6 @@ private fun ProfileHeader(
     activeCount: Int,
     onEditClick: () -> Unit
 ) {
-    val currencySymbol = CurrencyInfo.fromCode(netCurrency).symbol
     val isPositive = netCents > 0
     val isNegative = netCents < 0
 
@@ -684,9 +684,7 @@ private fun ProfileHeader(
         )
 
         Text(
-            text = (if (netCents < 0) "-" else "") +
-                    "${abs(netCents) / 100}." +
-                    "${(abs(netCents) % 100).toString().padStart(2, '0')}$currencySymbol",
+            text = MoneyFormatter.formatWithSymbol(netCents, netCurrency),
             style = MaterialTheme.typography.displayMedium,
             fontWeight = FontWeight.Black,
             color = balanceColor
@@ -717,7 +715,6 @@ private fun DebtItem(
     onSplitPayoff: () -> Unit,
     onEditDebt: () -> Unit
 ) {
-    val currencySymbol = CurrencyInfo.fromCode(debt.currency).symbol
     val sign = if (debt.type == DebtType.THEY_OWE_ME) "+" else "-"
 
     val amountColor = when {
@@ -760,10 +757,7 @@ private fun DebtItem(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "$sign${debt.amountCents / 100}." +
-                                "${
-                                    (debt.amountCents % 100).toString().padStart(2, '0')
-                                }$currencySymbol",
+                        text = "$sign${MoneyFormatter.formatWithSymbol(debt.amountCents, debt.currency)}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
                         color = amountColor
@@ -896,7 +890,7 @@ private fun PaymentItem(
         modifier = modifier,
         content = {
             Text(
-                text = "${MoneyInput.formatCentsForInput(payment.amountCents)} $currencySymbol",
+                text = "${MoneyInput.formatCentsForInput(payment.amountCents, payment.currency)} $currencySymbol",
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold
             )

@@ -33,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.lciszewski27.whereismymoney.WhereIsMyMoneyApp
 import dev.lciszewski27.whereismymoney.domain.model.SettleTransfer
 import dev.lciszewski27.whereismymoney.domain.model.StatsSummary
@@ -77,7 +77,7 @@ fun StatsScreen(
             }
         }
     )
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -486,12 +486,8 @@ private fun DebtTrendChart(
     }
 }
 
-private fun formatCents(cents: Long, currency: String): String {
-    val symbol = dev.lciszewski27.whereismymoney.domain.model.CurrencyInfo.fromCode(currency).symbol
-    val major = cents / 100
-    val minor = (cents % 100).toString().padStart(2, '0')
-    return "$major.$minor$symbol"
-}
+private fun formatCents(cents: Long, currency: String): String =
+    dev.lciszewski27.whereismymoney.domain.util.MoneyFormatter.formatWithSymbol(cents, currency)
 
 /**
  * One settle-up suggestion row: payer avatar → "A pays B · amount" →

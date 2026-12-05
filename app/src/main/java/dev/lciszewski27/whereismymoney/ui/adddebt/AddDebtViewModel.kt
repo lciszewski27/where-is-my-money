@@ -7,6 +7,7 @@ import dev.lciszewski27.whereismymoney.domain.model.Debt
 import dev.lciszewski27.whereismymoney.domain.model.DebtType
 import dev.lciszewski27.whereismymoney.domain.model.Person
 import dev.lciszewski27.whereismymoney.domain.repository.DebtRepository
+import dev.lciszewski27.whereismymoney.domain.usecase.CurrencyConversionUseCase
 import dev.lciszewski27.whereismymoney.domain.util.MoneyInput
 import dev.lciszewski27.whereismymoney.domain.util.SplitCalculator
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
 class AddDebtViewModel(
     private val repository: DebtRepository,
     private val preferences: UserPreferencesDataStore,
+    private val currencyConversion: CurrencyConversionUseCase,
     private val editDebtId: String? = null,
     private val initialPersonId: String? = null,
     private val initialDebtType: dev.lciszewski27.whereismymoney.domain.model.DebtType? = null
@@ -34,6 +36,19 @@ class AddDebtViewModel(
     val dismiss: SharedFlow<Unit> = _dismiss.asSharedFlow()
 
     init {
+        // Re-evaluate the missing-rate warning when a rate is added or
+        // removed elsewhere (e.g. the user fixes it in Settings).
+        viewModelScope.launch {
+            repository.observeExchangeRates().collect {
+                _uiState.update { state ->
+                    state.copy(
+                        missingConversionRate = isRateMissing(
+                            state.currency, state.conversionTargetCurrency
+                        )
+                    )
+                }
+            }
+        }
         loadData()
         if (editDebtId != null) {
             viewModelScope.launch {
@@ -80,7 +95,11 @@ class AddDebtViewModel(
                 if (editDebtId != null) {
                     state.copy(
                         persons = persons,
-                        categories = categories
+                        categories = categories,
+                        conversionTargetCurrency = primaryCurrency,
+                        missingConversionRate = isRateMissing(
+                            state.currency, primaryCurrency
+                        )
                     )
                 } else {
                     val resolvedType = initialDebtType ?: defaultType
@@ -93,7 +112,8 @@ class AddDebtViewModel(
                         currency = primaryCurrency,
                         categories = categories,
                         debtType = resolvedType,
-                        selectedCategoryId = resolvedCategory
+                        selectedCategoryId = resolvedCategory,
+                        conversionTargetCurrency = primaryCurrency
                     )
                 }
             }
@@ -108,14 +128,27 @@ class AddDebtViewModel(
                 editDebtId = debt.id,
                 selectedPersonId = debt.personId,
                 amountCents = debt.amountCents,
-                amountText = MoneyInput.formatCentsForInput(debt.amountCents),
+                amountText = MoneyInput.formatCentsForInput(debt.amountCents, debt.currency),
                 currency = debt.currency,
                 debtType = debt.type,
                 description = debt.description,
                 dueDateMillis = debt.dueDateMillis,
-                selectedCategoryId = debt.categoryId
+                selectedCategoryId = debt.categoryId,
+                missingConversionRate = isRateMissing(
+                    debt.currency, state.conversionTargetCurrency
+                )
             )
         }
+    }
+
+    /**
+     * True when [currency] differs from the target the totals convert into
+     * but no direct or inverse rate connects them — the case where aggregate
+     * totals silently fall back to 1:1.
+     */
+    private fun isRateMissing(currency: String, target: String?): Boolean {
+        if (target == null || currency == target) return false
+        return currencyConversion.findRate(currency, target) == null
     }
 
     fun onEvent(event: AddDebtUiEvent) {
@@ -128,13 +161,30 @@ class AddDebtViewModel(
             }
             is AddDebtUiEvent.AmountChanged -> {
                 val cleaned = event.text.filter { c -> c.isDigit() || c == ',' || c == '.' }
-                _uiState.update { it.copy(amountText = cleaned) }
-                // Parse to cents
-                val cents = MoneyInput.parseInputToCents(cleaned)
-                _uiState.update { it.copy(amountCents = cents) }
+                _uiState.update { state ->
+                    // Parse against the selected currency: the minor unit
+                    // count differs (JPY has none), so "1000" is 1000 JPY
+                    // but 100000 of a /100 currency.
+                    state.copy(
+                        amountText = cleaned,
+                        amountCents = MoneyInput.parseInputToCents(cleaned, state.currency)
+                    )
+                }
             }
             is AddDebtUiEvent.CurrencyChanged -> {
-                _uiState.update { it.copy(currency = event.currency) }
+                _uiState.update { state ->
+                    // Re-parse: switching between zero-decimal and
+                    // hundredths currencies changes what the digits mean.
+                    state.copy(
+                        currency = event.currency,
+                        amountCents = MoneyInput.parseInputToCents(
+                            state.amountText, event.currency
+                        ),
+                        missingConversionRate = isRateMissing(
+                            event.currency, state.conversionTargetCurrency
+                        )
+                    )
+                }
             }
             is AddDebtUiEvent.DebtTypeChanged -> {
                 _uiState.update { it.copy(debtType = event.debtType) }

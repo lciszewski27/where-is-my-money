@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import dev.lciszewski27.whereismymoney.domain.util.MoneyFormatter
 import dev.lciszewski27.whereismymoney.ui.theme.LocalAnimationsEnabled
 
 /**
@@ -26,12 +27,12 @@ import dev.lciszewski27.whereismymoney.ui.theme.LocalAnimationsEnabled
 @Composable
 fun AnimatedAmountText(
     amountCents: Long,
-    currencySymbol: String,
+    currency: String,
     modifier: Modifier = Modifier,
     style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.headlineMedium,
     fontWeight: FontWeight = FontWeight.Bold
 ) {
-    val displayText = formatCents(amountCents, currencySymbol)
+    val displayText = MoneyFormatter.formatWithSymbol(amountCents, currency)
     val animationsEnabled = LocalAnimationsEnabled.current
 
     AnimatedContent(
@@ -107,13 +108,3 @@ fun AnimatedCounter(
     }
 }
 
-/**
- * Format cents to a display string with currency symbol.
- */
-fun formatCents(cents: Long, symbol: String): String {
-    val sign = if (cents < 0) "-" else ""
-    val abs = kotlin.math.abs(cents)
-    val major = abs / 100
-    val minor = abs % 100
-    return "$sign$major.${minor.toString().padStart(2, '0')}$symbol"
-}

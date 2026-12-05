@@ -1,5 +1,7 @@
 package dev.lciszewski27.whereismymoney.domain.model
 
+import dev.lciszewski27.whereismymoney.domain.util.MoneyFormatter
+
 /**
  * Domain model for a single debt/IOU transaction.
  * Amount is stored in minor units (cents) for the given [currency].
@@ -17,9 +19,12 @@ data class Debt(
     val categoryId: String? = null
 ) {
     /**
-     * Human-readable major-unit amount (e.g. "12.50" for 1250 cents).
+     * Human-readable major-unit amount (e.g. "12.50" for 1250 cents of a
+     * two-decimal currency). Scales by the currency's own minor-unit count,
+     * so a JPY debt of 1000 does not become 10.0.
      */
-    val majorAmount: Double get() = amountCents / 100.0
+    val majorAmount: Double
+        get() = amountCents / MoneyFormatter.minorPerMajorOf(currency).toDouble()
 
     companion object {
         val EMPTY = Debt(
