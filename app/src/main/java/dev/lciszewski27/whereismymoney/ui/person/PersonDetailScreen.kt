@@ -102,6 +102,40 @@ fun PersonDetailScreen(
     var showSettleConfirm by remember { mutableStateOf(false) }
     var splitPayoffDebtId by remember { mutableStateOf<String?>(null) }
     var showEditPersonDialog by remember { mutableStateOf(false) }
+    var debtPendingDelete by remember { mutableStateOf<Debt?>(null) }
+
+    // ── Delete-debt confirmation ──────────────────────────────────────
+    // Deleting is permanent and cascades to the debt's payment ledger rows
+    // (settled debts carry their full/partial payments), so ask first.
+    val pendingDelete = debtPendingDelete
+    if (pendingDelete != null) {
+        val paymentCount = uiState.payments.count { it.debtId == pendingDelete.id }
+        AlertDialog(
+            onDismissRequest = { debtPendingDelete = null },
+            title = { Text("Delete this debt?") },
+            text = {
+                Text(
+                    "This permanently removes the debt" +
+                            (if (paymentCount > 0) {
+                                " and its $paymentCount payment record(s) from the history."
+                            } else {
+                                " and cannot be undone."
+                            })
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onEvent(PersonDetailUiEvent.DeleteDebt(pendingDelete.id))
+                        debtPendingDelete = null
+                    }
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { debtPendingDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
 
     // ── Settle-all confirmation (respects the user preference) ─────────
     if (showSettleConfirm) {
@@ -547,7 +581,7 @@ fun PersonDetailScreen(
                     DebtItem(
                         debt = debt,
                         onToggleSettled = { onEvent(PersonDetailUiEvent.ToggleSettled(debt.id)) },
-                        onDelete = { onEvent(PersonDetailUiEvent.DeleteDebt(debt.id)) },
+                        onDelete = { debtPendingDelete = debt },
                         onSplitPayoff = { splitPayoffDebtId = debt.id },
                         onEditDebt = { onEvent(PersonDetailUiEvent.EditDebt(debt.id)) }
                     )
