@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -468,7 +469,9 @@ private fun DebtTrendChart(
 
         // Draw month labels on X axis
         val paint = android.graphics.Paint().apply {
-            color = onSurface.copy(alpha = 0.6f).hashCode()
+            // Paint.color needs a packed ARGB int; hashCode() of a Color is
+            // a value-class hash, which rendered the labels invisible.
+            color = onSurface.copy(alpha = 0.6f).toArgb()
             textSize = 24f
             textAlign = android.graphics.Paint.Align.CENTER
         }

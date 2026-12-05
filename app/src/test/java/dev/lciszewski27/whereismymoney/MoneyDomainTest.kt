@@ -24,6 +24,15 @@ class MoneyDomainTest {
     }
 
     @Test
+    fun parseInput_overflowIsZeroNotNegative() {
+        // 92233720368547760 * 100 overflows Long; must not wrap negative.
+        assertEquals(0L, MoneyInput.parseInputToCents("92233720368547760"))
+        assertEquals(0L, MoneyInput.parseInputToCents("92233720368547760.00"))
+        // Sanity: the largest representable-ish input still parses.
+        assertEquals(92233720368547758L, MoneyInput.parseInputToCents("922337203685477.58"))
+    }
+
+    @Test
     fun formatCents_roundTrips() {
         assertEquals("12.50", MoneyInput.formatCentsForInput(1250L))
         assertEquals("0.05", MoneyInput.formatCentsForInput(5L))

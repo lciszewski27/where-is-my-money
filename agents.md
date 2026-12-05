@@ -147,8 +147,9 @@ ui/
 
 ### Database
 - Room entities are also `@Serializable` for the JSON backup feature.
-- Room database uses `fallbackToDestructiveMigration()` — schema migrations are not handled (this is a local-only app).
-- Foreign keys: `DebtEntity.personId → PersonEntity.id` with `CASCADE` on delete.
+- Room database is at version 3 and uses explicit `Migration` objects (`1→2`, `2→3`) — no `fallbackToDestructiveMigration()`, so user data survives upgrades.
+- Foreign keys: `DebtEntity.personId → PersonEntity.id`, `PaymentEntity.debtId → DebtEntity.id`, `PaymentEntity.personId → PersonEntity.id`, all with `CASCADE` on delete.
+- Entities: `Person`, `Debt`, `Category`, `Payment` (audit ledger), `ExchangeRate` (persisted, user-managed).
 
 ### Navigation
 - Type-safe routes: `Route.Dashboard`, `Route.PersonDetail(personId)`, `Route.Settings`.
@@ -211,7 +212,7 @@ ui/
 | `applicationId`| `dev.lciszewski27.whereismymoney` |
 | `minSdk`       | 31                             |
 | `targetSdk`    | 37                             |
-| `compileSdk`   | 37                             |
+| `compileSdk`   | 37.2 (Compose 1.13 requires 37.1+) |
 | Kotlin JVM     | 17                             |
 | Java source    | 17                             |
 | Compose BOM    | Via version catalog            |

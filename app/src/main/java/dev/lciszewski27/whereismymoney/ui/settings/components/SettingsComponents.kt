@@ -189,7 +189,7 @@ internal fun AddExchangeRateRow(onAdd: (from: String, to: String, rate: Double) 
         )
         FilledTonalButton(
             onClick = {
-                val rate = rateText.toDoubleOrNull()
+                val rate = rateText.replace(',', '.').toDoubleOrNull()
                 if (rate != null && rate > 0 && rate.isFinite() && fromCurrency != toCurrency) {
                     onAdd(fromCurrency, toCurrency, rate); rateText = ""
                 }
@@ -197,7 +197,7 @@ internal fun AddExchangeRateRow(onAdd: (from: String, to: String, rate: Double) 
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
             enabled = run {
-                val rate = rateText.toDoubleOrNull()
+                val rate = rateText.replace(',', '.').toDoubleOrNull()
                 rate != null && rate > 0 && rate.isFinite() && fromCurrency != toCurrency
             }
         ) {

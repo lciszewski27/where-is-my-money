@@ -188,11 +188,13 @@ class PersonDetailViewModel(
                                 kind = PaymentKind.PARTIAL
                             )
                         )
-                        // Create a new debt with the REMAINING amount so current balance reflects correctly
+                        // Create a new debt with the REMAINING amount so current balance
+                        // reflects correctly. Keep the original description, the
+                        // due date and the category: a partial payoff does not
+                        // turn the open balance into a different transaction.
                         val remainingDebt = debt.copy(
                             id = java.util.UUID.randomUUID().toString(),
                             amountCents = debt.amountCents - event.amountCents,
-                            description = debt.description.ifBlank { "Remaining" },
                             timestamp = System.currentTimeMillis(),
                             isSettled = false
                         )
@@ -204,7 +206,10 @@ class PersonDetailViewModel(
             is PersonDetailUiEvent.UpdatePerson -> {
                 viewModelScope.launch {
                     val person = repository.getPerson(personId) ?: return@launch
-                    repository.insertPerson(
+                    // updatePerson, not insertPerson: a REPLACE insert would
+                    // delete the person row and cascade-wipe their debts and
+                    // payment history just to rename them.
+                    repository.updatePerson(
                         person.copy(
                             name = event.name,
                             colorSeed = event.colorSeed

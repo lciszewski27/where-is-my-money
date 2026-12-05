@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -89,8 +90,11 @@ internal fun AboutSettingsPage(
     // large, and `build()` throws when it is missing — never crash the page.
     var libsCount by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(Unit) {
-        contributors = loadContributors(context.resources)
+    // LocalResources is configuration-aware: it changes when locale/density
+    // do, so the raw JSON is re-read instead of keeping stale strings.
+    val resources = LocalResources.current
+    LaunchedEffect(resources) {
+        contributors = loadContributors(resources)
     }
     LaunchedEffect(context.applicationContext) {
         val appContext = context.applicationContext
@@ -445,7 +449,12 @@ private fun ContributorAvatar(
 ) {
     val initial = name.firstOrNull()?.uppercase() ?: "?"
     val bgColor =
-        Color(avatarBackgrounds[kotlin.math.abs(name.hashCode()) % avatarBackgrounds.size])
+        // floorMod: abs(Int.MIN_VALUE) stays negative and would index out of bounds.
+        Color(
+            avatarBackgrounds[
+                Math.floorMod(name.hashCode().toLong(), avatarBackgrounds.size.toLong()).toInt()
+            ]
+        )
 
     if (imageUrl.isNotBlank()) {
         Box(

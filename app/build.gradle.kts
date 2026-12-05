@@ -12,7 +12,10 @@ plugins {
 android {
     namespace = "dev.lciszewski27.whereismymoney"
     compileSdk {
-        version = release(37)
+        // Compose 1.13 (BOM 2026.12.00) requires compiling against API 37.1+.
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {

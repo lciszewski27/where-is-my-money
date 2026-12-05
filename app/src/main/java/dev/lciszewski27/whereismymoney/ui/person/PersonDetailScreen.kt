@@ -63,6 +63,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -101,6 +102,40 @@ fun PersonDetailScreen(
     var showSettleConfirm by remember { mutableStateOf(false) }
     var splitPayoffDebtId by remember { mutableStateOf<String?>(null) }
     var showEditPersonDialog by remember { mutableStateOf(false) }
+    var debtPendingDelete by remember { mutableStateOf<Debt?>(null) }
+
+    // ── Delete-debt confirmation ──────────────────────────────────────
+    // Deleting is permanent and cascades to the debt's payment ledger rows
+    // (settled debts carry their full/partial payments), so ask first.
+    val pendingDelete = debtPendingDelete
+    if (pendingDelete != null) {
+        val paymentCount = uiState.payments.count { it.debtId == pendingDelete.id }
+        AlertDialog(
+            onDismissRequest = { debtPendingDelete = null },
+            title = { Text("Delete this debt?") },
+            text = {
+                Text(
+                    "This permanently removes the debt" +
+                            (if (paymentCount > 0) {
+                                " and its $paymentCount payment record(s) from the history."
+                            } else {
+                                " and cannot be undone."
+                            })
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onEvent(PersonDetailUiEvent.DeleteDebt(pendingDelete.id))
+                        debtPendingDelete = null
+                    }
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { debtPendingDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
 
     // ── Settle-all confirmation (respects the user preference) ─────────
     if (showSettleConfirm) {
@@ -132,7 +167,7 @@ fun PersonDetailScreen(
     // ── Edit Person Dialog ───────────────────────────────────────────
     if (showEditPersonDialog && uiState.person != null) {
         var name by remember { mutableStateOf(uiState.person.name) }
-        var colorSeed by remember { mutableStateOf(uiState.person.colorSeed) }
+        var colorSeed by remember { mutableLongStateOf(uiState.person.colorSeed) }
 
         AlertDialog(
             onDismissRequest = { showEditPersonDialog = false },
@@ -187,12 +222,20 @@ fun PersonDetailScreen(
         val debt = uiState.debts.find { it.id == splitPayoffDebtId }
         if (debt != null) {
             val currencySymbol = CurrencyInfo.fromCode(debt.currency).symbol
-            var payoffCents by remember { mutableStateOf(0L) }
-            var amountText by remember { mutableStateOf("") }
+            // Keyed on the debt: the dialog block stays composed across debt
+            // list refreshes, so unkeyed state could carry an amount larger
+            // than the newly selected debt into the next dialog.
+            val debtId = debt.id
+            var payoffCents by remember(debtId) { mutableLongStateOf(0L) }
+            var amountText by remember(debtId) { mutableStateOf("") }
+            // A refresh while the dialog is open must not leave the payoff
+            // above the current original amount (that renders a negative
+            // Remaining and is silently treated as a full settle).
+            val clampedPayoff = payoffCents.coerceIn(0L, debt.amountCents)
 
             LaunchedEffect(payoffCents) {
                 if (MoneyInput.parseInputToCents(amountText) != payoffCents) {
-                    amountText = if (payoffCents == 0L) "" else (payoffCents / 100.0).toString()
+                    amountText = if (payoffCents == 0L) "" else MoneyInput.formatCentsForInput(payoffCents)
                 }
             }
 
@@ -224,7 +267,7 @@ fun PersonDetailScreen(
                                 )
                                 Spacer(Modifier.height(MoneySpacing.xxs))
                                 Text(
-                                    text = "Original amount: ${debt.amountCents / 100.0}$currencySymbol",
+                                    text = "Original amount: ${MoneyInput.formatCentsForInput(debt.amountCents)}$currencySymbol",
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = if (debt.type == DebtType.THEY_OWE_ME)
@@ -250,13 +293,23 @@ fun PersonDetailScreen(
                             // onValueChange, so the equality guard never fights
                             // the finger.
                             LaunchedEffect(sliderFraction) {
-                                if (sliderState.value != sliderFraction) {
+                                // Skip while a finger owns the thumb. The
+                                // round-trip through cents loses up to one
+                                // cent, so writing back mid-drag made the
+                                // thumb jitter and could cancel the gesture.
+                                if (!sliderState.isDragging &&
+                                    sliderState.value != sliderFraction
+                                ) {
                                     sliderState.value = sliderFraction
                                 }
                             }
                             Slider(
                                 state = sliderState,
-                                onValueChange = { payoffCents = (it * debt.amountCents).toLong() },
+                                onValueChange = {
+                                    // round, don't truncate: truncation biases
+                                    // every payoff one cent down.
+                                    payoffCents = kotlin.math.round(it * debt.amountCents).toLong()
+                                },
                                 colors = SliderDefaults.colors(
                                     thumbColor = MaterialTheme.colorScheme.primary,
                                     activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -329,7 +382,7 @@ fun PersonDetailScreen(
                                     Column {
                                         Text("Paying", style = MaterialTheme.typography.labelSmall)
                                         Text(
-                                            "${payoffCents / 100.0}$currencySymbol",
+                                            "${MoneyInput.formatCentsForInput(payoffCents)}$currencySymbol",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.tertiary
@@ -341,7 +394,7 @@ fun PersonDetailScreen(
                                             style = MaterialTheme.typography.labelSmall
                                         )
                                         Text(
-                                            "${(debt.amountCents - payoffCents) / 100.0}$currencySymbol",
+                                            "${MoneyInput.formatCentsForInput((debt.amountCents - clampedPayoff).coerceAtLeast(0L))}$currencySymbol",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
@@ -369,7 +422,7 @@ fun PersonDetailScreen(
                     Button(
                         onClick = {
                             if (payoffCents > 0) {
-                                onEvent(PersonDetailUiEvent.PartialSettle(debt.id, payoffCents))
+                                onEvent(PersonDetailUiEvent.PartialSettle(debt.id, clampedPayoff))
                                 splitPayoffDebtId = null
                             }
                         },
@@ -546,7 +599,7 @@ fun PersonDetailScreen(
                     DebtItem(
                         debt = debt,
                         onToggleSettled = { onEvent(PersonDetailUiEvent.ToggleSettled(debt.id)) },
-                        onDelete = { onEvent(PersonDetailUiEvent.DeleteDebt(debt.id)) },
+                        onDelete = { debtPendingDelete = debt },
                         onSplitPayoff = { splitPayoffDebtId = debt.id },
                         onEditDebt = { onEvent(PersonDetailUiEvent.EditDebt(debt.id)) }
                     )

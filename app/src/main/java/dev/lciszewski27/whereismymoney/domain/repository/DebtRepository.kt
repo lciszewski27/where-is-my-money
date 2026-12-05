@@ -24,6 +24,8 @@ interface DebtRepository {
     suspend fun getPerson(id: String): Person?
     fun searchPersons(query: String): Flow<List<Person>>
     suspend fun insertPerson(person: Person)
+    /** Update in place. Safe for persons that already own debts (see impl). */
+    suspend fun updatePerson(person: Person)
     suspend fun deletePerson(id: String)
 
     // ── Debts ────────────────────────────────────────────────────────

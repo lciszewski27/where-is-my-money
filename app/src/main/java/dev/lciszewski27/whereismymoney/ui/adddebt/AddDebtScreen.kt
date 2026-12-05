@@ -416,7 +416,7 @@ fun AddDebtSheetContent(
         Spacer(Modifier.height(MoneySpacing.xs))
 
         // ── Save Button (M3 Expressive: morphs shape on press) ───
-        val canSave = uiState.amountCents > 0 && if (uiState.splitMode) {
+        val canSave = !uiState.isSaving && uiState.amountCents > 0 && if (uiState.splitMode) {
             uiState.splitPersonIds.isNotEmpty()
         } else {
             uiState.selectedPersonId != null || uiState.newPersonName.isNotBlank()

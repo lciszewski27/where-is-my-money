@@ -44,7 +44,10 @@ import dev.lciszewski27.whereismymoney.ui.theme.WhereIsMyMoneyTheme
 
 /** Compact rate rendering: up to 4 decimals, no trailing zeros. */
 private fun formatRate(rate: Double): String =
-    "%.4f".format(rate).trimEnd('0').trimEnd('.').ifEmpty { "0" }
+    // Locale.ROOT keeps the decimal separator as '.', so the trim below
+    // actually matches on comma-decimal device locales ("4,5000" would not).
+    String.format(java.util.Locale.ROOT, "%.4f", rate)
+        .trimEnd('0').trimEnd('.').ifEmpty { "0" }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,7 +61,7 @@ internal fun ExchangeRatesSettingsPage(
     val editing = rateToEdit
     if (editing != null) {
         var rateText by remember(editing) { mutableStateOf(formatRate(editing.rate)) }
-        val parsed = rateText.toDoubleOrNull()
+        val parsed = rateText.replace(',', '.').toDoubleOrNull()
         val valid = parsed != null && parsed > 0 && parsed.isFinite()
         AlertDialog(
             onDismissRequest = { rateToEdit = null },
@@ -93,7 +96,7 @@ internal fun ExchangeRatesSettingsPage(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val amount = rateText.toDoubleOrNull()
+                        val amount = rateText.replace(',', '.').toDoubleOrNull()
                         if (amount != null && amount > 0 && amount.isFinite()) {
                             onEvent(
                                 SettingsUiEvent.AddExchangeRate(
@@ -194,7 +197,13 @@ internal fun ExchangeRatesSettingsPage(
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = "1 ${rate.toCurrency} ≈ ${formatRate(1.0 / rate.rate)} ${rate.fromCurrency}",
+                                    // Guard the reciprocal: a zero rate can arrive via an
+                                    // imported backup and would render "∞".
+                                    text = if (rate.rate > 0.0) {
+                                        "1 ${rate.toCurrency} ≈ ${formatRate(1.0 / rate.rate)} ${rate.fromCurrency}"
+                                    } else {
+                                        "1 ${rate.toCurrency} ≈ — ${rate.fromCurrency}"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

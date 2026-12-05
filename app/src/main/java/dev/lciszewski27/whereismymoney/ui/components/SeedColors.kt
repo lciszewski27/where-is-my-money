@@ -32,6 +32,10 @@ private val seedColorRoles = listOf(
 @Composable
 fun rememberSeedColorRole(seed: Long): SeedColorRole {
     return remember(seed) {
-        seedColorRoles[kotlin.math.abs(seed.toInt()) % seedColorRoles.size]
+        // floorMod, not abs: abs(Int.MIN_VALUE) is still negative, so the
+            // plain % could index out of bounds for imported colorSeeds.
+            seedColorRoles[
+                Math.floorMod(seed, seedColorRoles.size.toLong()).toInt()
+            ]
     }
 }

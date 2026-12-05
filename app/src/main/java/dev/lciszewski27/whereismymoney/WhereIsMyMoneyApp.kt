@@ -74,6 +74,7 @@ class WhereIsMyMoneyApp : Application() {
 
         // ── Backup ───────────────────────────────────────────────────
         backupService = BackupService(
+            database = database,
             personDao = database.personDao(),
             debtDao = database.debtDao(),
             categoryDao = database.categoryDao(),
