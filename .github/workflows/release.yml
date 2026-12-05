@@ -30,6 +30,15 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # 3b. Install the exact compile SDK the build declares.
+      #     Compose 1.13 requires compiling against API 37.1+, so the build
+      #     uses `compileSdk { release(37) { minorApiLevel = 2 } }`. Installing
+      #     it explicitly keeps the release from depending on AGP finding and
+      #     downloading that platform mid-build.
+      - name: Install Android SDK Platform 37.2
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2"
+
       # 4. Wyliczenie numeracji versionCode oraz versionName z taga Git
       - name: Extract Version Info
         id: version
