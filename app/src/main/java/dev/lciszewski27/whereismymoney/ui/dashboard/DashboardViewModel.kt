@@ -10,6 +10,7 @@ import dev.lciszewski27.whereismymoney.domain.model.PaymentKind
 import dev.lciszewski27.whereismymoney.domain.model.Person
 import dev.lciszewski27.whereismymoney.domain.repository.DebtRepository
 import dev.lciszewski27.whereismymoney.domain.usecase.GetDashboardSummaryUseCase
+import dev.lciszewski27.whereismymoney.domain.util.ContactNameFilter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,11 @@ class DashboardViewModel(
 
     private val _navigateToStats = MutableSharedFlow<Unit>()
     val navigateToStats: SharedFlow<Unit> = _navigateToStats.asSharedFlow()
+
+    /** One-shot outcome of a contacts import, for a toast in the screen. */
+    private val _contactsImportResult = MutableSharedFlow<ContactsImportResult>()
+    val contactsImportResult: SharedFlow<ContactsImportResult> =
+        _contactsImportResult.asSharedFlow()
 
     init {
         observeData()
@@ -201,6 +207,29 @@ class DashboardViewModel(
                     )
                     repository.insertPerson(newPerson)
                     _navigateToPerson.emit(newPerson.id)
+                }
+            }
+
+            is DashboardUiEvent.ImportContacts -> {
+                viewModelScope.launch {
+                    val existing = repository.observePersons().first().map { it.name }
+                    val selection = ContactNameFilter.select(event.names, existing)
+                    val now = System.currentTimeMillis()
+                    selection.toCreate.forEachIndexed { index, name ->
+                        repository.insertPerson(
+                            Person(
+                                id = java.util.UUID.randomUUID().toString(),
+                                name = name,
+                                // Spread avatars: a shared timestamp would give
+                                // every imported person the same colour.
+                                colorSeed = now + index,
+                                createdAt = now
+                            )
+                        )
+                    }
+                    _contactsImportResult.emit(
+                        ContactsImportResult(selection.toCreate.size, selection.skipped)
+                    )
                 }
             }
         }

@@ -38,4 +38,16 @@ sealed interface DashboardUiEvent {
     data class DeletePerson(val personId: String) : DashboardUiEvent
     data class QuickAddDebt(val personId: String, val type: dev.lciszewski27.whereismymoney.domain.model.DebtType) : DashboardUiEvent
     data class CreatePerson(val name: String) : DashboardUiEvent
+    /**
+     * Import [names] from the device contact list. Existing names are
+     * skipped case-insensitively, so importing twice does not multiply
+     * people. Reports how many were newly created via a toast.
+     */
+    data class ImportContacts(val names: List<String>) : DashboardUiEvent
 }
+
+/** Outcome of a contacts import, surfaced to the screen as a one-shot. */
+data class ContactsImportResult(
+    val added: Int,
+    val skipped: Int
+)

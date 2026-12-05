@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- INTERNET permission for Coil to fetch contributor avatars -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!--
+      No INTERNET permission on purpose: the app is 100% offline. Contributor
+      pictures, the app icon and all data are bundled or local, so nothing can
+      make a network call even if a future code path tried to.
+    -->
+    <!-- Reading the local address book for "add people from contacts". The
+         user picks contacts in the system UI; this permission is only needed
+         to read their display names on older providers. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <application
         android:name=".WhereIsMyMoneyApp"
