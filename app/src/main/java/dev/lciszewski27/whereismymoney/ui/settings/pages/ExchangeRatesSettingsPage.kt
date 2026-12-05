@@ -44,7 +44,10 @@ import dev.lciszewski27.whereismymoney.ui.theme.WhereIsMyMoneyTheme
 
 /** Compact rate rendering: up to 4 decimals, no trailing zeros. */
 private fun formatRate(rate: Double): String =
-    "%.4f".format(rate).trimEnd('0').trimEnd('.').ifEmpty { "0" }
+    // Locale.ROOT keeps the decimal separator as '.', so the trim below
+    // actually matches on comma-decimal device locales ("4,5000" would not).
+    String.format(java.util.Locale.ROOT, "%.4f", rate)
+        .trimEnd('0').trimEnd('.').ifEmpty { "0" }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

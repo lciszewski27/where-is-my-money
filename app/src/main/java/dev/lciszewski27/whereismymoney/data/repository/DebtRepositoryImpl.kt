@@ -247,7 +247,11 @@ class DebtRepositoryImpl(
         val monthlyMap = mutableMapOf<String, MutableList<Debt>>()
         for (debt in allDebts) {
             val cal = java.util.Calendar.getInstance().apply { timeInMillis = debt.timestamp }
-            val key = "%04d-%02d".format(
+            // Locale.ROOT: this key is a stable "YYYY-MM" identifier that the chart
+            // slices and splits positionally, not a display string.
+            val key = String.format(
+                java.util.Locale.ROOT,
+                "%04d-%02d",
                 cal.get(java.util.Calendar.YEAR),
                 cal.get(java.util.Calendar.MONTH) + 1
             )
