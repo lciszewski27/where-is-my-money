@@ -2,16 +2,23 @@ package dev.lciszewski27.whereismymoney.domain.usecase
 
 import dev.lciszewski27.whereismymoney.domain.model.CurrencyInfo
 import dev.lciszewski27.whereismymoney.domain.model.ExchangeRate
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToLong
 
 /**
  * Pure computation engine for currency conversions.
  * All exchange rates are stored locally and managed by the user.
  * Falls back to 1:1 when no rate is configured.
+ *
+ * The rate table is immutable and swapped atomically: [convert] is called
+ * from Room flow combinators on IO threads while [syncRates] rewrites the
+ * table from the app-level collector. A plain [MutableList] would let a
+ * reader observe the table mid-clear (transiently 1:1) or throw a
+ * ConcurrentModificationException; a copy-on-write reference avoids both.
  */
 class CurrencyConversionUseCase {
 
-    private val rates = mutableListOf<ExchangeRate>()
+    private val rates = AtomicReference<List<ExchangeRate>>(emptyList())
 
     /**
      * Convert [cents] in [fromCurrency] to the equivalent cents in [toCurrency].
@@ -27,8 +34,9 @@ class CurrencyConversionUseCase {
      * Return the rate from [from] to [to]; null = fallback to 1:1.
      */
     fun findRate(from: String, to: String): Double? {
-        rates.firstOrNull { it.fromCurrency == from && it.toCurrency == to }?.let { return it.rate }
-        rates.firstOrNull { it.fromCurrency == to && it.toCurrency == from }?.let {
+        val snapshot = rates.get()
+        snapshot.firstOrNull { it.fromCurrency == from && it.toCurrency == to }?.let { return it.rate }
+        snapshot.firstOrNull { it.fromCurrency == to && it.toCurrency == from }?.let {
             if (it.rate == 0.0) return null
             return 1.0 / it.rate
         }
@@ -38,25 +46,34 @@ class CurrencyConversionUseCase {
     fun setRate(from: String, to: String, rate: Double) {
         if (from == to) return
         if (!rate.isFinite() || rate <= 0.0) return
-        rates.removeAll { it.fromCurrency == from && it.toCurrency == to }
-        rates.add(ExchangeRate(from, to, rate))
+        rates.updateAndGet { current ->
+            current.filterNot { it.fromCurrency == from && it.toCurrency == to } +
+                ExchangeRate(from, to, rate)
+        }
     }
 
     fun removeRate(from: String, to: String) {
-        rates.removeAll { it.fromCurrency == from && it.toCurrency == to }
+        rates.updateAndGet { current ->
+            current.filterNot { it.fromCurrency == from && it.toCurrency == to }
+        }
     }
 
-    fun getAllRates(): List<ExchangeRate> = rates.toList()
+    fun getAllRates(): List<ExchangeRate> = rates.get()
 
     /**
      * Replace the in-memory rate table, e.g. with rates loaded from
      * persistent storage on app start. Invalid entries are skipped.
      */
     fun syncRates(persisted: List<ExchangeRate>) {
-        rates.clear()
-        for (rate in persisted) {
-            setRate(rate.fromCurrency, rate.toCurrency, rate.rate)
-        }
+        // Build the new table off to the side in one shot, so readers never
+        // see a partially cleared table.
+        val valid = persisted
+            .filter { it.fromCurrency != it.toCurrency }
+            .filter { it.rate.isFinite() && it.rate > 0.0 }
+            // Last entry per pair wins, matching the old remove-then-add.
+            .associateBy { it.fromCurrency to it.toCurrency }
+            .values
+        rates.set(valid.toList())
     }
 
     /** Format amount with the proper currency symbol. */
