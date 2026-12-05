@@ -25,6 +25,8 @@ data class AddDebtUiState(
     val showDatePicker: Boolean = false,
     val isEditing: Boolean = false,
     val editDebtId: String? = null,
+    /** True while [AddDebtUiEvent.SaveDebt] is being persisted. */
+    val isSaving: Boolean = false,
     // ── Group split ──────────────────────────────────────────────
     /** When true, the total is split equally across [splitPersonIds]. */
     val splitMode: Boolean = false,

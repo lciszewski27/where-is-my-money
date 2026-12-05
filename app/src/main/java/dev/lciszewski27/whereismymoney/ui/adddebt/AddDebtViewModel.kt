@@ -195,81 +195,93 @@ class AddDebtViewModel(
     }
 
     private fun saveDebt() {
+        // Persisting is asynchronous and the button stays tappable until the
+        // state updates, so a double tap would otherwise insert the same debt
+        // (or the same split group) twice and double-count the money.
+        if (_uiState.value.isSaving) return
+        _uiState.update { it.copy(isSaving = true) }
+
         viewModelScope.launch {
-            val state = _uiState.value
-            if (state.amountCents <= 0) return@launch
+            try {
+                val state = _uiState.value
+                if (state.amountCents <= 0) return@launch
 
-            // ── Group split: one debt per selected person ────────────
-            if (state.splitMode && !state.isEditing) {
-                val shares = currentSplitShares()
-                if (shares.isEmpty()) return@launch
-                val now = System.currentTimeMillis()
-                for ((personId, shareCents) in shares) {
-                    if (shareCents <= 0) continue
-                    repository.insertDebt(
-                        Debt(
-                            id = java.util.UUID.randomUUID().toString(),
-                            personId = personId,
-                            amountCents = shareCents,
-                            currency = state.currency,
-                            type = state.debtType,
-                            description = state.description.trim(),
-                            timestamp = now,
-                            dueDateMillis = state.dueDateMillis,
-                            isSettled = false,
-                            categoryId = state.selectedCategoryId
+                // ── Group split: one debt per selected person ────────────
+                if (state.splitMode && !state.isEditing) {
+                    val shares = currentSplitShares()
+                    if (shares.isEmpty()) return@launch
+                    val now = System.currentTimeMillis()
+                    for ((personId, shareCents) in shares) {
+                        if (shareCents <= 0) continue
+                        repository.insertDebt(
+                            Debt(
+                                id = java.util.UUID.randomUUID().toString(),
+                                personId = personId,
+                                amountCents = shareCents,
+                                currency = state.currency,
+                                type = state.debtType,
+                                description = state.description.trim(),
+                                timestamp = now,
+                                dueDateMillis = state.dueDateMillis,
+                                isSettled = false,
+                                categoryId = state.selectedCategoryId
+                            )
                         )
-                    )
+                    }
+                    _dismiss.emit(Unit)
+                    return@launch
                 }
+
+                // An edit never creates a person, so only a brand-new debt needs
+                // either a selected contact or a typed one.
+                val existingToEdit = if (state.isEditing) repository.getDebt(state.editDebtId ?: "") else null
+                if (!state.isEditing && state.selectedPersonId == null && state.newPersonName.isBlank()) {
+                    return@launch
+                }
+
+                val personId = when {
+                    state.isEditing -> existingToEdit?.personId ?: return@launch
+                    state.selectedPersonId != null -> state.selectedPersonId
+                    else -> {
+                        // Create new person
+                        val newPerson = Person(
+                            id = java.util.UUID.randomUUID().toString(),
+                            name = state.newPersonName.trim(),
+                            colorSeed = System.currentTimeMillis(),
+                            createdAt = System.currentTimeMillis()
+                        )
+                        repository.insertPerson(newPerson)
+                        newPerson.id
+                    }
+                }
+
+                val debt = Debt(
+                    id = state.editDebtId ?: java.util.UUID.randomUUID().toString(),
+                    personId = personId,
+                    amountCents = state.amountCents,
+                    currency = state.currency,
+                    type = state.debtType,
+                    description = state.description.trim(),
+                    timestamp = System.currentTimeMillis(),
+                    dueDateMillis = state.dueDateMillis,
+                    isSettled = false,
+                    categoryId = state.selectedCategoryId
+                )
+
+                if (state.isEditing) {
+                    // Keep the stored settlement state: editing a settled debt
+                    // must not silently reopen it or leave a phantom balance.
+                    repository.updateDebt(debt.copy(isSettled = existingToEdit?.isSettled ?: false))
+                } else {
+                    repository.insertDebt(debt)
+                }
+
                 _dismiss.emit(Unit)
-                return@launch
+            } finally {
+                // Re-arm the button so a failed save can be retried; on the
+                // success path the sheet is already dismissing.
+                _uiState.update { it.copy(isSaving = false) }
             }
-
-            // An edit never creates a person, so only a brand-new debt needs
-            // either a selected contact or a typed one.
-            val existingToEdit = if (state.isEditing) repository.getDebt(state.editDebtId ?: "") else null
-            if (!state.isEditing && state.selectedPersonId == null && state.newPersonName.isBlank()) {
-                return@launch
-            }
-
-            val personId = when {
-                state.isEditing -> existingToEdit?.personId ?: return@launch
-                state.selectedPersonId != null -> state.selectedPersonId
-                else -> {
-                    // Create new person
-                    val newPerson = Person(
-                        id = java.util.UUID.randomUUID().toString(),
-                        name = state.newPersonName.trim(),
-                        colorSeed = System.currentTimeMillis(),
-                        createdAt = System.currentTimeMillis()
-                    )
-                    repository.insertPerson(newPerson)
-                    newPerson.id
-                }
-            }
-
-            val debt = Debt(
-                id = state.editDebtId ?: java.util.UUID.randomUUID().toString(),
-                personId = personId,
-                amountCents = state.amountCents,
-                currency = state.currency,
-                type = state.debtType,
-                description = state.description.trim(),
-                timestamp = System.currentTimeMillis(),
-                dueDateMillis = state.dueDateMillis,
-                isSettled = false,
-                categoryId = state.selectedCategoryId
-            )
-
-            if (state.isEditing) {
-                // Keep the stored settlement state: editing a settled debt
-                // must not silently reopen it or leave a phantom balance.
-                repository.updateDebt(debt.copy(isSettled = existingToEdit?.isSettled ?: false))
-            } else {
-                repository.insertDebt(debt)
-            }
-
-            _dismiss.emit(Unit)
         }
     }
 }
