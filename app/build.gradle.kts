@@ -90,9 +90,6 @@ dependencies {
     // Serialization (for routes & JSON export)
     implementation(libs.kotlinx.serialization.json)
 
-    // Coil (image loading for contributor avatars)
-    implementation(libs.coil.compose)
-
     implementation(libs.compose.icons)
 
     // AboutLibraries (dynamic OSS license generation, Material 3 UI)

@@ -6,7 +6,7 @@
 
 ## Project Overview
 
-A single-activity, 100 % offline Android app for tracking IOUs and shared debts. Built with Kotlin + Jetpack Compose + Room. The app uses **manual dependency injection** via the `Application` subclass (no DI framework), keeping the dependency graph explicit and easy to follow for static analysis.
+A single-activity, 100 % offline Android app for tracking IOUs and shared debts. The manifest declares no INTERNET permission; all images are bundled drawables. Built with Kotlin + Jetpack Compose + Room. The app uses **manual dependency injection** via the `Application` subclass (no DI framework), keeping the dependency graph explicit and easy to follow for static analysis.
 
 ---
 

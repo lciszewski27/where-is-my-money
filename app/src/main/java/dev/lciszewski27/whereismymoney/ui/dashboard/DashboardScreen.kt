@@ -29,6 +29,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +45,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -58,6 +62,7 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -84,6 +89,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -127,6 +133,40 @@ fun DashboardScreen(
     // Saveable so an open dialog/drawer survives rotation.
     var showNewPersonDialog by rememberSaveable { mutableStateOf(false) }
     var isDrawerExpanded by rememberSaveable { mutableStateOf(false) }
+
+    // ── Import people from the device address book ──────────────────
+    // READ_CONTACTS is a runtime permission, so the picker is only launched
+    // after it is granted; denying it leaves the rest of the screen usable.
+    val context = LocalContext.current
+    val contactsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val names = ContactsPicker.parseResult(context.contentResolver, result.data)
+        if (names.isNotEmpty()) onEvent(DashboardUiEvent.ImportContacts(names))
+    }
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) contactsLauncher.launch(ContactsPicker.intent())
+        else Toast.makeText(
+            context,
+            "Contacts permission denied — nobody was imported.",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+    val hasContactsPermission = remember(context) {
+        android.content.pm.PackageManager.PERMISSION_GRANTED ==
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.READ_CONTACTS
+                )
+    }
+    fun startContactsImport() {
+        if (hasContactsPermission) {
+            contactsLauncher.launch(ContactsPicker.intent())
+        } else {
+            contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS)
+        }
+    }
 
     // System back collapses the open drawer instead of leaving the screen.
     // Drag, header tap, and outside-tap (scrim) keep working as before.
@@ -200,6 +240,7 @@ fun DashboardScreen(
                     onClearSearch = { onEvent(DashboardUiEvent.ClearSearch) },
                     onOpenSettings = { onEvent(DashboardUiEvent.OpenSettings) },
                     onOpenStats = { onEvent(DashboardUiEvent.OpenStats) },
+                    onImportContacts = { startContactsImport() },
                     scrollBehavior = scrollBehavior,
                     isDrawerExpanded = isDrawerExpanded,
                     onCloseDrawer = { isDrawerExpanded = false }
@@ -278,7 +319,8 @@ fun DashboardScreen(
                     ) {
                         EmptyState(
                             isFiltered = (uiState.searchQuery.isNotEmpty() ||
-                                    uiState.filterType != DebtFilterType.ALL)
+                                    uiState.filterType != DebtFilterType.ALL),
+                            onImportContacts = { startContactsImport() }
                         )
                     }
                 } else {
@@ -376,6 +418,7 @@ private fun DashboardTopAppBar(
     onClearSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
+    onImportContacts: () -> Unit,
     scrollBehavior: androidx.compose.material3.TopAppBarScrollBehavior,
     isDrawerExpanded: Boolean,
     onCloseDrawer: () -> Unit = {}
@@ -477,6 +520,12 @@ private fun DashboardTopAppBar(
             actions = {
                 IconButton(onClick = { isSearchActive = true }, enabled = !isDrawerExpanded) {
                     Icon(Icons.Filled.Search, contentDescription = "Search")
+                }
+                IconButton(onClick = onImportContacts, enabled = !isDrawerExpanded) {
+                    Icon(
+                        Icons.Filled.PersonAdd,
+                        contentDescription = "Add people from contacts"
+                    )
                 }
                 IconButton(onClick = onOpenSettings, enabled = !isDrawerExpanded) {
                     Icon(Icons.Filled.Settings, contentDescription = "Settings")
@@ -760,6 +809,7 @@ private fun PersonCard(
 @Composable
 private fun EmptyState(
     isFiltered: Boolean,
+    onImportContacts: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -794,12 +844,23 @@ private fun EmptyState(
         Spacer(Modifier.height(MoneySpacing.sm))
         Text(
             text = if (isFiltered) "Try adjusting your search or filters to find what you're looking for."
-            else "Tap the + button to add your first person and start tracking debts.",
+            else "Tap the + button to add your first person, or import people from your contacts.",
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = MoneySpacing.md)
         )
+        if (!isFiltered) {
+            Spacer(Modifier.height(MoneySpacing.md))
+            FilledTonalButton(
+                onClick = onImportContacts,
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(MoneySpacing.xs))
+                Text("Import from contacts")
+            }
+        }
     }
 }
 

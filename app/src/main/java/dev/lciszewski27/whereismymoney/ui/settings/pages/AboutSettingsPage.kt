@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,9 +60,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.SubcomposeAsyncImage
-import coil.compose.rememberAsyncImagePainter
-import coil.request.ImageRequest
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.util.withContext as withAboutLibrariesJson
 import kotlinx.coroutines.Dispatchers
@@ -131,17 +129,6 @@ private fun AboutSettingsPageContent(
 
     val uriHandler = LocalUriHandler.current
 
-    val isPreview = LocalInspectionMode.current
-    val appIconDrawable = remember(context) {
-        if (!isPreview) {
-            runCatching {
-                context.packageManager.getApplicationIcon(context.packageName)
-            }.getOrNull()
-        } else {
-            null
-        }
-    }
-
     data class LinkItem(val name: String, val link: String, val icon: ImageVector)
 
     val Buttons = listOf(
@@ -179,12 +166,11 @@ private fun AboutSettingsPageContent(
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
+                    // The launcher foreground is bundled; no image loader needed.
                     Icon(
-                        painter = if (appIconDrawable != null) {
-                            rememberAsyncImagePainter(model = appIconDrawable)
-                        } else {
-                            painterResource(id = dev.lciszewski27.whereismymoney.R.drawable.ic_launcher_foreground)
-                        },
+                        painter = painterResource(
+                            id = dev.lciszewski27.whereismymoney.R.drawable.ic_launcher_foreground
+                        ),
                         contentDescription = "App icon",
                         tint = Color.Unspecified,
                         modifier = Modifier.size(100.dp)
@@ -430,7 +416,7 @@ private fun ContributorCard(
             ) {
                 ContributorAvatar(
                     name = contributor.name,
-                    imageUrl = contributor.imageUrl,
+                    imageDrawable = contributor.imageDrawable,
                     size = 64.dp
                 )
             }
@@ -443,7 +429,7 @@ private fun ContributorCard(
 @Composable
 private fun ContributorAvatar(
     name: String,
-    imageUrl: String,
+    imageDrawable: String,
     modifier: Modifier = Modifier,
     size: Dp = 56.dp
 ) {
@@ -456,51 +442,32 @@ private fun ContributorAvatar(
             ]
         )
 
-    if (imageUrl.isNotBlank()) {
-        Box(
-            modifier = modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(bgColor),
-            contentAlignment = Alignment.Center
-        ) {
-            SubcomposeAsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(imageUrl)
-                    .crossfade(true)
-                    .build(),
+    // Resolve the bundled picture by resource name. No network, no loading
+    // state: the image is packaged with the APK.
+    val resources = LocalResources.current
+    val avatarId = remember(imageDrawable, resources) {
+        if (imageDrawable.isBlank()) 0
+        else resources.getIdentifier(imageDrawable, "drawable", "dev.lciszewski27.whereismymoney")
+    }
+    val painter = if (avatarId != 0) painterResource(id = avatarId) else null
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(bgColor),
+        contentAlignment = Alignment.Center
+    ) {
+        if (painter != null) {
+            Image(
+                painter = painter,
                 contentDescription = name,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(size)
-                    .clip(CircleShape),
-                contentScale = ContentScale.Crop,
-                loading = {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .size(size / 2)
-                            .padding(4.dp),
-                        color = Color.White,
-                        strokeWidth = 2.dp
-                    )
-                },
-                error = {
-                    Text(
-                        text = initial,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = (size.value * 0.45).sp
-                    )
-                }
+                    .clip(CircleShape)
             )
-        }
-    } else {
-        Box(
-            modifier = modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(bgColor),
-            contentAlignment = Alignment.Center
-        ) {
+        } else {
             Text(
                 text = initial,
                 color = Color.White,
