@@ -122,6 +122,7 @@ class DashboardViewModel(
                             summary = summary,
                             upcomingRepayments = upcoming,
                             recentActivity = recent,
+                            allPersonNames = allPersons.map { it.name },
                             isLoading = false
                         )
                     }
