@@ -1,6 +1,9 @@
 package dev.lciszewski27.whereismymoney.ui.settings.components
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -49,7 +53,25 @@ internal fun SettingsMenuItem(
     index: Int,
     count: Int
 ) {
+    // M3 Expressive: the item squishes its corners while pressed — declared
+    // as a pressedShape and let Material animate between the two shapes.
+    val animationsEnabled = dev.lciszewski27.whereismymoney.ui.theme.LocalAnimationsEnabled.current
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val baseShapes = if (animationsEnabled) {
+        ListItemDefaults.shapes(
+            shape = RoundedCornerShape(28.dp),
+            pressedShape = RoundedCornerShape(12.dp),
+            hoveredShape = RoundedCornerShape(20.dp),
+            selectedShape = RoundedCornerShape(28.dp),
+            focusedShape = RoundedCornerShape(28.dp),
+            draggedShape = RoundedCornerShape(12.dp)
+        )
+    } else {
+        ListItemDefaults.shapes()
+    }
+
     SegmentedListItem(
+        interactionSource = interactionSource,
         onClick = onClick,
         content = {
             Text(
@@ -95,7 +117,8 @@ internal fun SettingsMenuItem(
         ),
         shapes = ListItemDefaults.segmentedShapes(
             index = index,
-            count = count
+            count = count,
+            defaultShapes = baseShapes
         )
     )
 }
@@ -110,13 +133,26 @@ internal fun SettingsToggle(
     count: Int,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    // Same expressive pressed-squish as the menu items.
+    val animationsEnabled = dev.lciszewski27.whereismymoney.ui.theme.LocalAnimationsEnabled.current
+    val baseShapes = if (animationsEnabled) {
+        ListItemDefaults.shapes(
+            shape = RoundedCornerShape(28.dp),
+            pressedShape = RoundedCornerShape(12.dp),
+            hoveredShape = RoundedCornerShape(20.dp),
+            selectedShape = RoundedCornerShape(28.dp),
+            focusedShape = RoundedCornerShape(28.dp),
+            draggedShape = RoundedCornerShape(12.dp)
+        )
+    } else {
+        ListItemDefaults.shapes()
+    }
     SegmentedListItem(
         shapes = ListItemDefaults.segmentedShapes(
             index = index,
             count = count,
-
-            ),
-
+            defaultShapes = baseShapes
+        ),
         colors = ListItemDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),

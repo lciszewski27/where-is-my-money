@@ -2,8 +2,11 @@ package dev.lciszewski27.whereismymoney.ui.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.lciszewski27.whereismymoney.BuildConfig
+import dev.lciszewski27.whereismymoney.ui.theme.LocalAnimationsEnabled
 import dev.lciszewski27.whereismymoney.ui.settings.components.SettingsMenuItem
 import dev.lciszewski27.whereismymoney.ui.settings.pages.AppearanceSettingsPage
 import dev.lciszewski27.whereismymoney.ui.settings.pages.BackupSettingsPage
@@ -60,6 +64,7 @@ fun SettingsScreen(
     onEvent: (SettingsUiEvent) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val animationsEnabled = LocalAnimationsEnabled.current
     // Enum is not natively saveable; persist its name so a rotation stays
     // on the page the user was viewing instead of snapping back to MAIN.
     var currentPage by rememberSaveable(
@@ -80,21 +85,41 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = when (currentPage) {
-                            SettingsPage.MAIN -> "Settings"
-                            SettingsPage.GENERAL -> "General"
-                            SettingsPage.APPEARANCE -> "Appearance"
-                            SettingsPage.CURRENCY -> "Currency"
-                            SettingsPage.EXCHANGE_RATES -> "Exchange Rates"
-                            SettingsPage.BACKUP -> "Backup & Data"
-                            SettingsPage.ABOUT -> "About"
-                            SettingsPage.CATEGORIES -> "Categories"
-                            SettingsPage.LICENSES -> "Open Source Licenses"
+                    // Title itself slides/fades on page change (M3 Expressive
+                    // motion: shared-axis style transitions).
+                    AnimatedContent(
+                        targetState = currentPage,
+                        transitionSpec = {
+                            if (animationsEnabled) {
+                                val forward = targetState.ordinal >= initialState.ordinal
+                                (fadeIn(spring(dampingRatio = 0.9f, stiffness = 300f)) +
+                                        slideInVertically(spring()) { if (forward) it / 4 else -it / 4 })
+                                    .togetherWith(
+                                        fadeOut(spring(dampingRatio = 0.9f, stiffness = 300f)) +
+                                                slideOutVertically(spring()) { if (forward) -it / 4 else it / 4 }
+                                    )
+                            } else {
+                                fadeIn() togetherWith fadeOut()
+                            }
                         },
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                        label = "settings_title_transition"
+                    ) { page ->
+                        Text(
+                            text = when (page) {
+                                SettingsPage.MAIN -> "Settings"
+                                SettingsPage.GENERAL -> "General"
+                                SettingsPage.APPEARANCE -> "Appearance"
+                                SettingsPage.CURRENCY -> "Currency"
+                                SettingsPage.EXCHANGE_RATES -> "Exchange Rates"
+                                SettingsPage.BACKUP -> "Backup & Data"
+                                SettingsPage.ABOUT -> "About"
+                                SettingsPage.CATEGORIES -> "Categories"
+                                SettingsPage.LICENSES -> "Open Source Licenses"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    }
                 },
                 navigationIcon = {
                     IconButton(
@@ -118,7 +143,21 @@ fun SettingsScreen(
         AnimatedContent(
             targetState = currentPage,
             transitionSpec = {
-                fadeIn() togetherWith fadeOut()
+                if (animationsEnabled) {
+                    // Shared-axis: sub-pages slide in from the bottom toward
+                    // the top when drilling down, back the other way when
+                    // popping — with a quick spring, not a slow crossfade.
+                    val forward = targetState.ordinal > initialState.ordinal
+                    (fadeIn(spring(dampingRatio = 0.9f, stiffness = 250f)) +
+                            slideInVertically(spring(dampingRatio = 0.9f, stiffness = 250f)) {
+                                if (forward) it / 6 else -it / 6
+                            })
+                        .togetherWith(
+                            fadeOut(spring(dampingRatio = 0.9f, stiffness = 250f))
+                        )
+                } else {
+                    fadeIn() togetherWith fadeOut()
+                }
             },
             label = "settings_page_transition"
         ) { page ->
