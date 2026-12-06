@@ -53,22 +53,13 @@ internal fun SettingsMenuItem(
     index: Int,
     count: Int
 ) {
-    // M3 Expressive: the item squishes its corners while pressed — declared
-    // as a pressedShape and let Material animate between the two shapes.
+    // M3 Expressive: token defaults give the segmented look (small inner
+    // corners, large outer ones) AND the pressed squish — all six default
+    // shapes are RoundedCornerShape, which is exactly what lets Material
+    // animate the shape under the finger. Overriding them with big radii
+    // would round every row into a standalone pill and break the grouping.
     val animationsEnabled = dev.lciszewski27.whereismymoney.ui.theme.LocalAnimationsEnabled.current
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val baseShapes = if (animationsEnabled) {
-        ListItemDefaults.shapes(
-            shape = RoundedCornerShape(28.dp),
-            pressedShape = RoundedCornerShape(12.dp),
-            hoveredShape = RoundedCornerShape(20.dp),
-            selectedShape = RoundedCornerShape(28.dp),
-            focusedShape = RoundedCornerShape(28.dp),
-            draggedShape = RoundedCornerShape(12.dp)
-        )
-    } else {
-        ListItemDefaults.shapes()
-    }
 
     SegmentedListItem(
         interactionSource = interactionSource,
@@ -117,8 +108,7 @@ internal fun SettingsMenuItem(
         ),
         shapes = ListItemDefaults.segmentedShapes(
             index = index,
-            count = count,
-            defaultShapes = baseShapes
+            count = count
         )
     )
 }
@@ -133,25 +123,12 @@ internal fun SettingsToggle(
     count: Int,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    // Same expressive pressed-squish as the menu items.
-    val animationsEnabled = dev.lciszewski27.whereismymoney.ui.theme.LocalAnimationsEnabled.current
-    val baseShapes = if (animationsEnabled) {
-        ListItemDefaults.shapes(
-            shape = RoundedCornerShape(28.dp),
-            pressedShape = RoundedCornerShape(12.dp),
-            hoveredShape = RoundedCornerShape(20.dp),
-            selectedShape = RoundedCornerShape(28.dp),
-            focusedShape = RoundedCornerShape(28.dp),
-            draggedShape = RoundedCornerShape(12.dp)
-        )
-    } else {
-        ListItemDefaults.shapes()
-    }
+    // Token defaults: segmented corners + animated pressed squish, same as
+    // the menu items. No custom shapes here or the grouping breaks.
     SegmentedListItem(
         shapes = ListItemDefaults.segmentedShapes(
             index = index,
-            count = count,
-            defaultShapes = baseShapes
+            count = count
         ),
         colors = ListItemDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh

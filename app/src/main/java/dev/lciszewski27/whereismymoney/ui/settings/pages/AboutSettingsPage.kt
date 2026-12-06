@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -172,17 +173,33 @@ private fun AboutSettingsPageContent(
                         )
                         .clip(RoundedCornerShape(28.dp))
                 ) {
-                    // The real launcher icon (adaptive mipmap), not a
-                    // hand-drawn stand-in: shows the actual icon the user
-                    // knows from their home screen.
-                    Image(
-                        painter = painterResource(
-                            id = dev.lciszewski27.whereismymoney.R.mipmap.ic_launcher
-                        ),
-                        contentDescription = "App icon",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(112.dp)
-                    )
+                    // The real launcher icon, loaded the way the launcher
+                    // loads it (PackageManager composes the adaptive
+                    // layers). painterResource cannot be used here: the
+                    // mipmap resolves to an adaptive-icon XML, which
+                    // crashes it with "Only VectorDrawables and rasterized
+                    // asset types are supported".
+                    val appIcon = remember(context.applicationContext) {
+                        loadLauncherIcon(context.applicationContext)
+                    }
+                    if (appIcon != null) {
+                        Image(
+                            bitmap = appIcon.asImageBitmap(),
+                            contentDescription = "App icon",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(112.dp)
+                        )
+                    } else {
+                        // Fallback: the bundled raster foreground, always present.
+                        Image(
+                            painter = painterResource(
+                                id = dev.lciszewski27.whereismymoney.R.mipmap.ic_launcher_foreground
+                            ),
+                            contentDescription = "App icon",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(112.dp)
+                        )
+                    }
                 }
                 Spacer(Modifier.height(MoneySpacing.sm))
                 Text(
@@ -276,7 +293,8 @@ private fun AboutSettingsPageContent(
                 )
                 Spacer(Modifier.height(MoneySpacing.sm))
                 Text(
-                    text = "${contributors.size} people behind the project",
+                    text = if (contributors.size == 1) "The person behind the project"
+                    else "${contributors.size} people behind the project",
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -568,6 +586,26 @@ private fun LinkButton(
         }
     }
 }
+
+/**
+ * The app's launcher icon as a composed bitmap, exactly as the launcher
+ * shows it (adaptive background + foreground, rounded by the launcher
+ * mask). Returns null when [PackageManager] cannot provide one, in which
+ * case the caller falls back to a bundled raster.
+ */
+private fun loadLauncherIcon(appContext: android.content.Context): android.graphics.Bitmap? =
+    runCatching {
+        val drawable = appContext.packageManager.getApplicationIcon(appContext.packageName)
+        val size = maxOf(drawable.intrinsicWidth, drawable.intrinsicHeight)
+            .coerceAtLeast(1)
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            size, size, android.graphics.Bitmap.Config.ARGB_8888
+        )
+        val canvas = android.graphics.Canvas(bitmap)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(canvas)
+        bitmap
+    }.getOrNull()
 
 private fun loadContributors(resources: Resources): List<Contributor> {
     return try {
