@@ -7,6 +7,7 @@ import dev.lciszewski27.whereismymoney.domain.model.Payment
 import dev.lciszewski27.whereismymoney.domain.model.PaymentKind
 import dev.lciszewski27.whereismymoney.domain.repository.DebtRepository
 import dev.lciszewski27.whereismymoney.domain.usecase.GetPersonDetailUseCase
+import dev.lciszewski27.whereismymoney.domain.util.ReminderMessage
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -103,15 +104,10 @@ class PersonDetailViewModel(
             is PersonDetailUiEvent.SendReminder -> {
                 val state = _uiState.value
                 val person = state.person ?: return
-                val unsettledCount = state.debts.count { !it.isSettled }
-                val message = buildString {
-                    appendLine("📋 Reminder from Where is my money?")
-                    appendLine()
-                    appendLine("Hi ${person.name},")
-                    appendLine("You have $unsettledCount unsettled debt(s) with me.")
-                    appendLine()
-                    appendLine("Please check and settle them. 😊")
-                }
+                // Every open debt goes into the message as "how much — for
+                // what", grouped by direction and totaled per currency.
+                // Settled debts are excluded inside the builder.
+                val message = ReminderMessage.build(person.name, state.debts)
                 viewModelScope.launch {
                     _shareIntent.emit(message)
                 }

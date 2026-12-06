@@ -4,6 +4,7 @@ import android.content.res.Resources
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -12,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -161,21 +166,42 @@ private fun AboutSettingsPageContent(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(128.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
+                        .shadow(
+                            elevation = 6.dp,
+                            shape = RoundedCornerShape(28.dp),
+                            clip = false
+                        )
+                        .clip(RoundedCornerShape(28.dp))
                 ) {
-                    // The launcher foreground is bundled; no image loader needed.
-                    Icon(
-                        painter = painterResource(
-                            id = dev.lciszewski27.whereismymoney.R.drawable.ic_launcher_foreground
-                        ),
-                        contentDescription = "App icon",
-                        tint = Color.Unspecified,
-                        modifier = Modifier.size(100.dp)
-                    )
+                    // The real launcher icon, loaded the way the launcher
+                    // loads it (PackageManager composes the adaptive
+                    // layers). painterResource cannot be used here: the
+                    // mipmap resolves to an adaptive-icon XML, which
+                    // crashes it with "Only VectorDrawables and rasterized
+                    // asset types are supported".
+                    val appIcon = remember(context.applicationContext) {
+                        loadLauncherIcon(context.applicationContext)
+                    }
+                    if (appIcon != null) {
+                        Image(
+                            bitmap = appIcon.asImageBitmap(),
+                            contentDescription = "App icon",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(112.dp)
+                        )
+                    } else {
+                        // Fallback: the bundled raster foreground, always present.
+                        Image(
+                            painter = painterResource(
+                                id = dev.lciszewski27.whereismymoney.R.mipmap.ic_launcher_foreground
+                            ),
+                            contentDescription = "App icon",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(112.dp)
+                        )
+                    }
                 }
+                Spacer(Modifier.height(MoneySpacing.sm))
                 Text(
                     text = "Where is my money?",
                     style = MaterialTheme.typography.headlineMedium,
@@ -183,10 +209,28 @@ private fun AboutSettingsPageContent(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Version $versionName",
+                    text = "Every debt, settled. Track what you owe\nand what you're owed — offline, always.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
+                // Version pill instead of a bare label line.
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.padding(top = MoneySpacing.xs)
+                ) {
+                    Text(
+                        text = "Version $versionName",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(
+                            horizontal = MoneySpacing.md,
+                            vertical = MoneySpacing.xxs
+                        )
+                    )
+                }
                 HorizontalDivider(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                     modifier = Modifier.padding(
@@ -249,7 +293,8 @@ private fun AboutSettingsPageContent(
                 )
                 Spacer(Modifier.height(MoneySpacing.sm))
                 Text(
-                    text = "${contributors.size} people behind the project",
+                    text = if (contributors.size == 1) "The person behind the project"
+                    else "${contributors.size} people behind the project",
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -324,11 +369,24 @@ private fun LicensesLinkCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    // M3 Expressive: corners ease tighter under the finger.
+    val cardCorner by animateDpAsState(
+        targetValue = if (pressed && animationsEnabled) MoneySpacing.xs else MoneySpacing.md,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f),
+        label = "licenses_corner",
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .clip(MaterialTheme.shapes.medium)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
+            .clip(RoundedCornerShape(cardCorner))
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = MoneySpacing.md, vertical = MoneySpacing.md)
     ) {
@@ -484,43 +542,70 @@ private fun LinkButton(
     icon: ImageVector,
     onClick: () -> Unit
 ) {
+    // M3 Expressive: squishy pill that eases its corners while pressed.
+    val animationsEnabled = LocalAnimationsEnabled.current
     val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val cornerRadius by animateDpAsState(
+        targetValue = if (pressed && animationsEnabled) 10.dp else 18.dp,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        label = "link_corner",
+    )
 
-    Box(
+    Surface(
+        shape = RoundedCornerShape(cornerRadius),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline,
-                shape = RoundedCornerShape(8.dp)
-            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple()
             ) {
                 onClick()
             }
-            .padding(horizontal = 6.dp, vertical = 4.dp) // Zwiększyłem lekko padding dla wygody
     ) {
-        // Zmieniono Box na Row, aby elementy układały się obok siebie
         Row(
-            verticalAlignment = Alignment.CenterVertically, // Wyśrodkowanie w pionie
-            horizontalArrangement = Arrangement.spacedBy(8.dp) // Odstęp między ikoną a tekstem
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MoneySpacing.xs),
+            modifier = Modifier.padding(
+                horizontal = MoneySpacing.md,
+                vertical = MoneySpacing.xs
+            )
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null, // Jeśli ikona jest tylko dekoracją
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp)
             )
             Text(
                 text = name,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold
             )
         }
     }
 }
+
+/**
+ * The app's launcher icon as a composed bitmap, exactly as the launcher
+ * shows it (adaptive background + foreground, rounded by the launcher
+ * mask). Returns null when [PackageManager] cannot provide one, in which
+ * case the caller falls back to a bundled raster.
+ */
+private fun loadLauncherIcon(appContext: android.content.Context): android.graphics.Bitmap? =
+    runCatching {
+        val drawable = appContext.packageManager.getApplicationIcon(appContext.packageName)
+        val size = maxOf(drawable.intrinsicWidth, drawable.intrinsicHeight)
+            .coerceAtLeast(1)
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            size, size, android.graphics.Bitmap.Config.ARGB_8888
+        )
+        val canvas = android.graphics.Canvas(bitmap)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(canvas)
+        bitmap
+    }.getOrNull()
 
 private fun loadContributors(resources: Resources): List<Contributor> {
     return try {

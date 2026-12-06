@@ -86,9 +86,11 @@ fun ExpandableBottomDrawer(
 
     val translationY by animateFloatAsState(
         targetValue = targetTranslationPx + dragOffsetPx,
+        // M3 Expressive: a slightly bouncy, snappier spring — the drawer
+        // overshoots a touch as it settles instead of gliding to a stop.
         animationSpec = if (animationsEnabled) spring(
-            dampingRatio = 0.85f,
-            stiffness = 350f
+            dampingRatio = 0.75f,
+            stiffness = 500f
         ) else snap(),
         label = "drawerTranslation"
     )

@@ -16,7 +16,12 @@ data class DashboardUiState(
     /** Next 10 upcoming repayments sorted by nearest due date. */
     val upcomingRepayments: List<DebtItemWithPerson> = emptyList(),
     /** Chronological log of recent debt activity (max 20). */
-    val recentActivity: List<DebtItemWithPerson> = emptyList()
+    val recentActivity: List<DebtItemWithPerson> = emptyList(),
+    /**
+     * Every tracked person's name, unfiltered by search/filter. The add-person
+     * dialog uses it to hide already-tracked contacts and flag duplicates.
+     */
+    val allPersonNames: List<String> = emptyList()
 )
 
 enum class DebtFilterType {

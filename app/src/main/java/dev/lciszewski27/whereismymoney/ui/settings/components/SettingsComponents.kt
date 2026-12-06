@@ -1,6 +1,9 @@
 package dev.lciszewski27.whereismymoney.ui.settings.components
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -49,7 +53,16 @@ internal fun SettingsMenuItem(
     index: Int,
     count: Int
 ) {
+    // M3 Expressive: token defaults give the segmented look (small inner
+    // corners, large outer ones) AND the pressed squish — all six default
+    // shapes are RoundedCornerShape, which is exactly what lets Material
+    // animate the shape under the finger. Overriding them with big radii
+    // would round every row into a standalone pill and break the grouping.
+    val animationsEnabled = dev.lciszewski27.whereismymoney.ui.theme.LocalAnimationsEnabled.current
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+
     SegmentedListItem(
+        interactionSource = interactionSource,
         onClick = onClick,
         content = {
             Text(
@@ -110,13 +123,13 @@ internal fun SettingsToggle(
     count: Int,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    // Token defaults: segmented corners + animated pressed squish, same as
+    // the menu items. No custom shapes here or the grouping breaks.
     SegmentedListItem(
         shapes = ListItemDefaults.segmentedShapes(
             index = index,
-            count = count,
-
-            ),
-
+            count = count
+        ),
         colors = ListItemDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),

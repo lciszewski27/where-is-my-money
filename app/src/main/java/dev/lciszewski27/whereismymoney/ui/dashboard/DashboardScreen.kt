@@ -4,12 +4,15 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,8 +53,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.PersonOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,7 +65,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
@@ -72,7 +72,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ripple
 import androidx.compose.material3.ToggleButtonDefaults
@@ -135,35 +134,31 @@ fun DashboardScreen(
     var isDrawerExpanded by rememberSaveable { mutableStateOf(false) }
 
     // ── Import people from the device address book ──────────────────
-    // READ_CONTACTS is a runtime permission, so the picker is only launched
-    // after it is granted; denying it leaves the rest of the screen usable.
+    // READ_CONTACTS is a runtime permission: the in-dialog contact list is
+    // only read once it is granted, and typing a name still works without it.
     val context = LocalContext.current
-    val contactsLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val names = ContactsPicker.parseResult(context.contentResolver, result.data)
-        if (names.isNotEmpty()) onEvent(DashboardUiEvent.ImportContacts(names))
+    // Held as state so the add-person dialog reacts the moment permission is
+    // granted mid-dialog, instead of waiting for a screen recreation.
+    var hasContactsPermission by remember {
+        mutableStateOf(
+            android.content.pm.PackageManager.PERMISSION_GRANTED ==
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        context, android.Manifest.permission.READ_CONTACTS
+                    )
+        )
     }
     val contactsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) contactsLauncher.launch(ContactsPicker.intent())
-        else Toast.makeText(
+        hasContactsPermission = granted
+        if (!granted) Toast.makeText(
             context,
-            "Contacts permission denied — nobody was imported.",
+            "Contacts permission denied — you can still type a name.",
             Toast.LENGTH_SHORT
         ).show()
     }
-    val hasContactsPermission = remember(context) {
-        android.content.pm.PackageManager.PERMISSION_GRANTED ==
-                androidx.core.content.ContextCompat.checkSelfPermission(
-                    context, android.Manifest.permission.READ_CONTACTS
-                )
-    }
     fun startContactsImport() {
-        if (hasContactsPermission) {
-            contactsLauncher.launch(ContactsPicker.intent())
-        } else {
+        if (!hasContactsPermission) {
             contactsPermissionLauncher.launch(android.Manifest.permission.READ_CONTACTS)
         }
     }
@@ -172,55 +167,21 @@ fun DashboardScreen(
     // Drag, header tap, and outside-tap (scrim) keep working as before.
     BackHandler(enabled = isDrawerExpanded) { isDrawerExpanded = false }
 
-    // ── New Person Dialog ────────────────────────────────────────────
+    // ── Add Person dialog: name input + in-app contact selector ──────
     if (showNewPersonDialog) {
-        var newPersonName by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showNewPersonDialog = false },
-            title = {
-                Text(
-                    "New Person",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
+        NewPersonDialog(
+            existingNames = uiState.allPersonNames,
+            hasContactsPermission = hasContactsPermission,
+            onRequestContactsPermission = { startContactsImport() },
+            onCreatePerson = { name ->
+                onEvent(DashboardUiEvent.CreatePerson(name))
+                showNewPersonDialog = false
             },
-            text = {
-                Column {
-                    Text(
-                        "Enter the name of the new person.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Spacer(Modifier.height(MoneySpacing.md))
-                    OutlinedTextField(
-                        value = newPersonName,
-                        onValueChange = { newPersonName = it },
-                        label = { Text("Name") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium
-                    )
-                }
+            onImportContacts = { names ->
+                onEvent(DashboardUiEvent.ImportContacts(names))
+                showNewPersonDialog = false
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (newPersonName.isNotBlank()) {
-                            onEvent(DashboardUiEvent.CreatePerson(newPersonName))
-                            showNewPersonDialog = false
-                        }
-                    },
-                    enabled = newPersonName.isNotBlank(),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Text("Create")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNewPersonDialog = false }) {
-                    Text("Cancel")
-                }
-            },
-            shape = MaterialTheme.shapes.extraLarge
+            onDismiss = { showNewPersonDialog = false }
         )
     }
 
@@ -240,7 +201,6 @@ fun DashboardScreen(
                     onClearSearch = { onEvent(DashboardUiEvent.ClearSearch) },
                     onOpenSettings = { onEvent(DashboardUiEvent.OpenSettings) },
                     onOpenStats = { onEvent(DashboardUiEvent.OpenStats) },
-                    onImportContacts = { startContactsImport() },
                     scrollBehavior = scrollBehavior,
                     isDrawerExpanded = isDrawerExpanded,
                     onCloseDrawer = { isDrawerExpanded = false }
@@ -265,8 +225,20 @@ fun DashboardScreen(
         floatingActionButton = {
             AnimatedVisibility(
                 visible = !isDrawerExpanded,
-                enter = if (animationsEnabled) fadeIn() else EnterTransition.None,
-                exit = if (animationsEnabled) fadeOut() else ExitTransition.None
+                enter = if (animationsEnabled) {
+                    // M3 Expressive: the FAB pops in with a bouncy scale.
+                    scaleIn(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        initialScale = 0.4f
+                    ) + fadeIn(spring(stiffness = 300f))
+                } else EnterTransition.None,
+                exit = if (animationsEnabled) {
+                    scaleOut(targetScale = 0.6f, animationSpec = spring(stiffness = 400f)) +
+                            fadeOut(spring(stiffness = 400f))
+                } else ExitTransition.None
             ) {
                 // M3 Expressive: the FAB squishes its corners while pressed.
                 val fabInteractionSource = remember { MutableInteractionSource() }
@@ -320,7 +292,7 @@ fun DashboardScreen(
                         EmptyState(
                             isFiltered = (uiState.searchQuery.isNotEmpty() ||
                                     uiState.filterType != DebtFilterType.ALL),
-                            onImportContacts = { startContactsImport() }
+                            onAddPerson = { showNewPersonDialog = true }
                         )
                     }
                 } else {
@@ -353,11 +325,30 @@ fun DashboardScreen(
                             }
                         }
                         items(uiState.persons, key = { it.id }) { person ->
+                            // M3 Expressive entrance: bouncy spring slide from
+                            // below, staggered per row instead of one fixed
+                            // tween for the whole list.
+                            var appeared by remember(person.id) { mutableStateOf(!animationsEnabled) }
+                            LaunchedEffect(person.id, animationsEnabled) {
+                                if (!appeared) {
+                                    kotlinx.coroutines.delay(
+                                        (uiState.persons.indexOfFirst { it.id == person.id }
+                                            .coerceAtLeast(0) * 40L)
+                                            .coerceAtMost(320L)
+                                    )
+                                    appeared = true
+                                }
+                            }
                             AnimatedVisibility(
-                                visible = true,
+                                visible = appeared,
                                 enter = if (animationsEnabled) {
-                                    fadeIn(animationSpec = tween(400)) +
-                                            slideInVertically(animationSpec = tween(400)) { it / 2 }
+                                    fadeIn(spring(dampingRatio = 0.8f, stiffness = 300f)) +
+                                            slideInVertically(
+                                                animationSpec = spring(
+                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                    stiffness = Spring.StiffnessMediumLow
+                                                )
+                                            ) { it / 3 }
                                 } else EnterTransition.None
                             ) {
                                 SwipeablePersonCard(
@@ -418,7 +409,6 @@ private fun DashboardTopAppBar(
     onClearSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
-    onImportContacts: () -> Unit,
     scrollBehavior: androidx.compose.material3.TopAppBarScrollBehavior,
     isDrawerExpanded: Boolean,
     onCloseDrawer: () -> Unit = {}
@@ -520,12 +510,6 @@ private fun DashboardTopAppBar(
             actions = {
                 IconButton(onClick = { isSearchActive = true }, enabled = !isDrawerExpanded) {
                     Icon(Icons.Filled.Search, contentDescription = "Search")
-                }
-                IconButton(onClick = onImportContacts, enabled = !isDrawerExpanded) {
-                    Icon(
-                        Icons.Filled.PersonAdd,
-                        contentDescription = "Add people from contacts"
-                    )
                 }
                 IconButton(onClick = onOpenSettings, enabled = !isDrawerExpanded) {
                     Icon(Icons.Filled.Settings, contentDescription = "Settings")
@@ -809,7 +793,7 @@ private fun PersonCard(
 @Composable
 private fun EmptyState(
     isFiltered: Boolean,
-    onImportContacts: () -> Unit,
+    onAddPerson: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -844,7 +828,7 @@ private fun EmptyState(
         Spacer(Modifier.height(MoneySpacing.sm))
         Text(
             text = if (isFiltered) "Try adjusting your search or filters to find what you're looking for."
-            else "Tap the + button to add your first person, or import people from your contacts.",
+            else "Tap the + button to add your first person, or pick from your contacts.",
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -853,12 +837,12 @@ private fun EmptyState(
         if (!isFiltered) {
             Spacer(Modifier.height(MoneySpacing.md))
             FilledTonalButton(
-                onClick = onImportContacts,
+                onClick = onAddPerson,
                 shape = MaterialTheme.shapes.medium
             ) {
                 Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(MoneySpacing.xs))
-                Text("Import from contacts")
+                Text("Add person")
             }
         }
     }
