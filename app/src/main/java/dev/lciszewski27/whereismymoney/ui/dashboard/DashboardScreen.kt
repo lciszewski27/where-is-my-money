@@ -6,6 +6,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -36,6 +37,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -88,8 +90,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -114,6 +118,9 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
+/** Rows that play the entrance animation on first appearance (one screenful). */
+private const val PERSON_ENTRANCE_BATCH = 8
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
@@ -134,6 +141,12 @@ fun DashboardScreen(
     // Saveable so an open dialog/drawer survives rotation.
     var showNewPersonDialog by rememberSaveable { mutableStateOf(false) }
     var isDrawerExpanded by rememberSaveable { mutableStateOf(false) }
+    // Persons whose entrance animation already played (see the list below).
+    // Kept here, above the LazyColumn, so disposing off-screen rows cannot
+    // reset it: each person animates exactly once, never again when
+    // scrolled back into view. Plain remember on purpose — after a rotation
+    // the first batch simply animates once more.
+    var entrancePlayedIds by remember { mutableStateOf<List<String>>(emptyList()) }
 
     // ── Import people from the device address book ──────────────────
     // READ_CONTACTS is a runtime permission: the in-dialog contact list is
@@ -228,18 +241,16 @@ fun DashboardScreen(
             AnimatedVisibility(
                 visible = !isDrawerExpanded,
                 enter = if (animationsEnabled) {
-                    // M3 Expressive: the FAB pops in with a bouncy scale.
+                    // M3 Expressive: the FAB pops in on the fast spatial
+                    // spring (slight overshoot), fading on the effects spec.
                     scaleIn(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        ),
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                         initialScale = 0.4f
-                    ) + fadeIn(spring(stiffness = 300f))
+                    ) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())
                 } else EnterTransition.None,
                 exit = if (animationsEnabled) {
-                    scaleOut(targetScale = 0.6f, animationSpec = spring(stiffness = 400f)) +
-                            fadeOut(spring(stiffness = 400f))
+                    scaleOut(targetScale = 0.6f, animationSpec = MaterialTheme.motionScheme.fastSpatialSpec()) +
+                            fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
                 } else ExitTransition.None
             ) {
                 // M3 Expressive: the FAB squishes its corners while pressed.
@@ -248,7 +259,7 @@ fun DashboardScreen(
                 val fabCorner by animateDpAsState(
                     targetValue = if (fabPressed && animationsEnabled) MoneySpacing.xs
                     else MoneySpacing.md,
-                    animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                     label = "fab_corner",
                 )
                 FloatingActionButton(
@@ -326,26 +337,65 @@ fun DashboardScreen(
                                 )
                             }
                         }
-                        items(uiState.persons, key = { it.id }) { person ->
-                            // No per-row entrance animation here on purpose:
-                            // LazyColumn disposes off-screen items, so a
-                            // remember(key) "appeared" flag resets and the
-                            // slide-in replays for every row entering the
-                            // viewport. During a hard fling that made the
-                            // list height keep changing under the gesture —
-                            // scrolling felt heavy and never reached the end.
-                            // Rows render at full height immediately; the
-                            // screen-level animations (FAB, drawer) remain.
-                            SwipeablePersonCard(
-                                person = person,
-                                onClick = { onEvent(DashboardUiEvent.OpenPerson(person.id)) }
-                            ) { type ->
-                                onEvent(
-                                    DashboardUiEvent.QuickAddDebt(
-                                        person.id,
-                                        type
+                        itemsIndexed(
+                            uiState.persons,
+                            key = { _, person -> person.id }
+                        ) { index, person ->
+                            // Entrance animation for the person rows, done
+                            // without disturbing scrolling:
+                            //  - plays ONCE per person (entrancePlayedIds is
+                            //    held above the LazyColumn, so a row leaving
+                            //    and re-entering the viewport never replays
+                            //    it — the old AnimatedVisibility version did,
+                            //    and blocked flings);
+                            //  - only for the first batch on screen
+                            //    (index < batch), staggered by position —
+                            //    rows reached by scrolling appear instantly;
+                            //  - animates alpha + translationY on a
+                            //    graphicsLayer only, so the row's measured
+                            //    height never changes under the gesture.
+                            val shouldAnimateEntrance = animationsEnabled &&
+                                index < PERSON_ENTRANCE_BATCH &&
+                                person.id !in entrancePlayedIds
+                            var entranceVisible by remember(person.id) {
+                                mutableStateOf(!shouldAnimateEntrance)
+                            }
+                            LaunchedEffect(person.id) {
+                                if (!entranceVisible) {
+                                    kotlinx.coroutines.delay(
+                                        (index * 35L).coerceAtMost(210L)
                                     )
-                                )
+                                    entranceVisible = true
+                                    if (person.id !in entrancePlayedIds) {
+                                        entrancePlayedIds = entrancePlayedIds + person.id
+                                    }
+                                }
+                            }
+                            val entranceProgress by animateFloatAsState(
+                                targetValue = if (entranceVisible) 1f else 0f,
+                                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                                label = "person_entrance",
+                            )
+                            val entranceOffsetPx = with(LocalDensity.current) { 24.dp.toPx() }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        alpha = entranceProgress.coerceIn(0f, 1f)
+                                        translationY = (1f - entranceProgress) * entranceOffsetPx
+                                    }
+                            ) {
+                                SwipeablePersonCard(
+                                    person = person,
+                                    onClick = { onEvent(DashboardUiEvent.OpenPerson(person.id)) }
+                                ) { type ->
+                                    onEvent(
+                                        DashboardUiEvent.QuickAddDebt(
+                                            person.id,
+                                            type
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
@@ -694,19 +744,31 @@ private fun PersonCard(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
-    // M3 Expressive: the card eases to a tighter corner while pressed.
+    // M3 Expressive press feedback: the card squishes its corners and
+    // dips slightly in scale while pressed, both on the fast spatial
+    // spring. graphicsLayer scale does not affect layout, so this never
+    // interferes with LazyColumn scrolling (unlike entrance animations).
     val animationsEnabled = LocalAnimationsEnabled.current
     val cardInteractionSource = remember { MutableInteractionSource() }
     val cardPressed by cardInteractionSource.collectIsPressedAsState()
     val cardCorner by animateDpAsState(
         targetValue = if (cardPressed && animationsEnabled) MoneySpacing.sm
         else MoneySpacing.md,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "card_corner",
+    )
+    val cardScale by animateFloatAsState(
+        targetValue = if (cardPressed && animationsEnabled) 0.97f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "card_press_scale",
     )
 
     Card(
         modifier = Modifier
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
             .fillMaxWidth()
             .clickable(
                 interactionSource = cardInteractionSource,

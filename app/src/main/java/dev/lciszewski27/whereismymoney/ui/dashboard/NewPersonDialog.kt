@@ -168,8 +168,8 @@ internal fun NewPersonDialog(
                 // Selected contacts as removable chips.
                 AnimatedVisibility(
                     visible = selectedNames.isNotEmpty(),
-                    enter = fadeIn(spring()) + slideInVertically(spring()) { it / 2 },
-                    exit = fadeOut(spring()) + slideOutVertically(spring()) { it / 2 }
+                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 },
+                    exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + slideOutVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 }
                 ) {
                     FlowRow(
                         modifier = Modifier

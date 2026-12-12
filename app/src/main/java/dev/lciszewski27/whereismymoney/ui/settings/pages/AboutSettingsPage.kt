@@ -318,13 +318,10 @@ private fun AboutSettingsPageContent(
                     AnimatedVisibility(
                         visible = visible,
                         enter = if (animationsEnabled) {
-                            fadeIn(animationSpec = spring(stiffness = Spring.StiffnessLow)) +
+                            fadeIn(animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec()) +
                                     slideInVertically(
                                         initialOffsetY = { it / 2 },
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioLowBouncy,
-                                            stiffness = Spring.StiffnessLow
-                                        )
+                                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
                                     )
                         } else EnterTransition.None
                     ) {
@@ -375,7 +372,7 @@ private fun LicensesLinkCard(
     // M3 Expressive: corners ease tighter under the finger.
     val cardCorner by animateDpAsState(
         targetValue = if (pressed && animationsEnabled) MoneySpacing.xs else MoneySpacing.md,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "licenses_corner",
     )
     Box(
@@ -548,7 +545,7 @@ private fun LinkButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val cornerRadius by animateDpAsState(
         targetValue = if (pressed && animationsEnabled) 10.dp else 18.dp,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "link_corner",
     )
 

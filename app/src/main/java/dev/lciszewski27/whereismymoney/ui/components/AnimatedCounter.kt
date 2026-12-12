@@ -6,9 +6,10 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -34,6 +35,9 @@ fun AnimatedAmountText(
 ) {
     val displayText = MoneyFormatter.formatWithSymbol(amountCents, currency)
     val animationsEnabled = LocalAnimationsEnabled.current
+    // Captured for transitionSpec: that lambda is not @Composable, so
+    // MaterialTheme.motionScheme cannot be read inside it.
+    val motionScheme = MaterialTheme.motionScheme
 
     AnimatedContent(
         targetState = displayText,
@@ -42,14 +46,19 @@ fun AnimatedAmountText(
             if (animationsEnabled) {
                 val direction = if (targetState > initialState) -1 else 1
                 ContentTransform(
+                    // Expressive number pop: slides in the value direction
+                    // while scaling up from 92% — reads as the digits
+                    // rolling to the new amount rather than blinking.
                     targetContentEnter = slideInVertically(
-                        animationSpec = spring(dampingRatio = 0.7f, stiffness = 300f),
+                        animationSpec = motionScheme.defaultSpatialSpec(),
                         initialOffsetY = { it * direction }
-                    ) + fadeIn(animationSpec = tween(150)),
+                    ) + fadeIn(animationSpec = motionScheme.defaultEffectsSpec()) +
+                        scaleIn(initialScale = 0.92f, animationSpec = motionScheme.fastSpatialSpec()),
                     initialContentExit = slideOutVertically(
-                        animationSpec = spring(dampingRatio = 0.7f, stiffness = 300f),
+                        animationSpec = motionScheme.defaultSpatialSpec(),
                         targetOffsetY = { it * -direction }
-                    ) + fadeOut(animationSpec = tween(150))
+                    ) + fadeOut(animationSpec = motionScheme.defaultEffectsSpec()) +
+                        scaleOut(targetScale = 0.92f, animationSpec = motionScheme.fastSpatialSpec())
                 )
             } else {
                 ContentTransform(EnterTransition.None, ExitTransition.None)
@@ -77,6 +86,9 @@ fun AnimatedCounter(
     fontWeight: FontWeight = FontWeight.Bold
 ) {
     val animationsEnabled = LocalAnimationsEnabled.current
+    // Captured for transitionSpec: that lambda is not @Composable, so
+    // MaterialTheme.motionScheme cannot be read inside it.
+    val motionScheme = MaterialTheme.motionScheme
     AnimatedContent(
         targetState = targetValue,
         modifier = modifier,
@@ -84,14 +96,19 @@ fun AnimatedCounter(
             if (animationsEnabled) {
                 val direction = if (targetState > initialState) -1 else 1
                 ContentTransform(
+                    // Expressive number pop: slides in the value direction
+                    // while scaling up from 92% — reads as the digits
+                    // rolling to the new amount rather than blinking.
                     targetContentEnter = slideInVertically(
-                        animationSpec = spring(dampingRatio = 0.7f, stiffness = 300f),
+                        animationSpec = motionScheme.defaultSpatialSpec(),
                         initialOffsetY = { it * direction }
-                    ) + fadeIn(animationSpec = tween(150)),
+                    ) + fadeIn(animationSpec = motionScheme.defaultEffectsSpec()) +
+                        scaleIn(initialScale = 0.92f, animationSpec = motionScheme.fastSpatialSpec()),
                     initialContentExit = slideOutVertically(
-                        animationSpec = spring(dampingRatio = 0.7f, stiffness = 300f),
+                        animationSpec = motionScheme.defaultSpatialSpec(),
                         targetOffsetY = { it * -direction }
-                    ) + fadeOut(animationSpec = tween(150))
+                    ) + fadeOut(animationSpec = motionScheme.defaultEffectsSpec()) +
+                        scaleOut(targetScale = 0.92f, animationSpec = motionScheme.fastSpatialSpec())
                 )
             } else {
                 ContentTransform(EnterTransition.None, ExitTransition.None)

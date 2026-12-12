@@ -2,6 +2,7 @@ package dev.lciszewski27.whereismymoney.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -289,6 +290,12 @@ fun WhereIsMyMoneyTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
+        // M3 Expressive motion scheme app-wide: built-in components animating
+        // from MaterialTheme.motionScheme specs (FAB morphs, buttons,
+        // dialogs, progress) spring with the expressive spatial/effects
+        // specs instead of the standard scheme. Custom animations below
+        // read the same specs from MaterialTheme.motionScheme.
+        motionScheme = MotionScheme.expressive(),
         typography = appTypography, // ZAKTUALIZOWANE: Przekazanie dynamicznie wygenerowanej typografii
         shapes = MoneyShapes,
         content = {

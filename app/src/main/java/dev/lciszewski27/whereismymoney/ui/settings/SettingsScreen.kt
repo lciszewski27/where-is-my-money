@@ -65,6 +65,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val animationsEnabled = LocalAnimationsEnabled.current
+    val motionScheme = MaterialTheme.motionScheme
     // Enum is not natively saveable; persist its name so a rotation stays
     // on the page the user was viewing instead of snapping back to MAIN.
     var currentPage by rememberSaveable(
@@ -92,11 +93,11 @@ fun SettingsScreen(
                         transitionSpec = {
                             if (animationsEnabled) {
                                 val forward = targetState.ordinal >= initialState.ordinal
-                                (fadeIn(spring(dampingRatio = 0.9f, stiffness = 300f)) +
-                                        slideInVertically(spring()) { if (forward) it / 4 else -it / 4 })
+                                (fadeIn(motionScheme.defaultEffectsSpec()) +
+                                        slideInVertically(motionScheme.defaultSpatialSpec()) { if (forward) it / 4 else -it / 4 })
                                     .togetherWith(
-                                        fadeOut(spring(dampingRatio = 0.9f, stiffness = 300f)) +
-                                                slideOutVertically(spring()) { if (forward) -it / 4 else it / 4 }
+                                        fadeOut(motionScheme.defaultEffectsSpec()) +
+                                                slideOutVertically(motionScheme.defaultSpatialSpec()) { if (forward) -it / 4 else it / 4 }
                                     )
                             } else {
                                 fadeIn() togetherWith fadeOut()
@@ -148,12 +149,12 @@ fun SettingsScreen(
                     // the top when drilling down, back the other way when
                     // popping — with a quick spring, not a slow crossfade.
                     val forward = targetState.ordinal > initialState.ordinal
-                    (fadeIn(spring(dampingRatio = 0.9f, stiffness = 250f)) +
-                            slideInVertically(spring(dampingRatio = 0.9f, stiffness = 250f)) {
+                    (fadeIn(motionScheme.slowSpatialSpec()) +
+                            slideInVertically(motionScheme.slowSpatialSpec()) {
                                 if (forward) it / 6 else -it / 6
                             })
                         .togetherWith(
-                            fadeOut(spring(dampingRatio = 0.9f, stiffness = 250f))
+                            fadeOut(motionScheme.slowSpatialSpec())
                         )
                 } else {
                     fadeIn() togetherWith fadeOut()

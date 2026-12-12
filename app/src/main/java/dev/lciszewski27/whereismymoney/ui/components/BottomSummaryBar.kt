@@ -134,8 +134,8 @@ fun BottomSummaryBar(
             // Active debts count — spring animated
             AnimatedVisibility(
                 visible = summary.totalActiveDebts > 0,
-                enter = if (animationsEnabled) fadeIn(spring()) + expandVertically(spring()) else EnterTransition.None,
-                exit = if (animationsEnabled) fadeOut(spring()) + shrinkVertically(spring()) else ExitTransition.None
+                enter = if (animationsEnabled) fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) else EnterTransition.None,
+                exit = if (animationsEnabled) fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) else ExitTransition.None
             ) {
                 Text(
                     text = "${summary.totalActiveDebts} active debt${if (summary.totalActiveDebts != 1) "s" else ""}" +

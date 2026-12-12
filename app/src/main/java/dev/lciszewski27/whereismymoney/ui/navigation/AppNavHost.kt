@@ -5,7 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -231,6 +230,10 @@ fun AppNavHost(
     }
 
     // ── Navigation Host ──────────────────────────────────────────────
+    // Captured here: NavHost transition lambdas are not composable, so
+    // MaterialTheme.motionScheme (a @Composable getter) cannot be read
+    // inside them.
+    val motionScheme = MaterialTheme.motionScheme
     NavHost(
         navController = navController,
         startDestination = Route.Dashboard,
@@ -238,29 +241,29 @@ fun AppNavHost(
         enterTransition = {
             if (animationsEnabled) {
                 slideInHorizontally(
-                    animationSpec = spring(dampingRatio = 0.7f, stiffness = 300f)
-                ) { it } + fadeIn(animationSpec = spring())
+                    animationSpec = motionScheme.defaultSpatialSpec()
+                ) { it } + fadeIn(animationSpec = motionScheme.defaultEffectsSpec())
             } else EnterTransition.None
         },
         exitTransition = {
             if (animationsEnabled) {
                 slideOutHorizontally(
-                    animationSpec = spring(dampingRatio = 0.7f, stiffness = 300f)
-                ) { -it / 3 } + fadeOut(animationSpec = spring())
+                    animationSpec = motionScheme.defaultSpatialSpec()
+                ) { -it / 3 } + fadeOut(animationSpec = motionScheme.defaultEffectsSpec())
             } else ExitTransition.None
         },
         popEnterTransition = {
             if (animationsEnabled) {
                 slideInHorizontally(
-                    animationSpec = spring(dampingRatio = 0.7f, stiffness = 300f)
-                ) { -it / 3 } + fadeIn(animationSpec = spring())
+                    animationSpec = motionScheme.defaultSpatialSpec()
+                ) { -it / 3 } + fadeIn(animationSpec = motionScheme.defaultEffectsSpec())
             } else EnterTransition.None
         },
         popExitTransition = {
             if (animationsEnabled) {
                 slideOutHorizontally(
-                    animationSpec = spring(dampingRatio = 0.7f, stiffness = 300f)
-                ) { it } + fadeOut(animationSpec = spring())
+                    animationSpec = motionScheme.defaultSpatialSpec()
+                ) { it } + fadeOut(animationSpec = motionScheme.defaultEffectsSpec())
             } else ExitTransition.None
         }
     ) {
