@@ -60,7 +60,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -286,32 +285,26 @@ fun PersonDetailScreen(
                         Column {
                             val sliderFraction =
                                 if (debt.amountCents > 0)
-                                    (payoffCents.toFloat() / debt.amountCents.toFloat())
+                                    (clampedPayoff.toFloat() / debt.amountCents.toFloat())
                                         .coerceIn(0f, 1f)
                                 else 0f
-                            val sliderState = rememberSliderState()
-                            // Push edits from the chips/text field into the thumb.
-                            // Drags write sliderState internally and report through
-                            // onValueChange, so the equality guard never fights
-                            // the finger.
-                            LaunchedEffect(sliderFraction) {
-                                // Skip while a finger owns the thumb. The
-                                // round-trip through cents loses up to one
-                                // cent, so writing back mid-drag made the
-                                // thumb jitter and could cancel the gesture.
-                                if (!sliderState.isDragging &&
-                                    sliderState.value != sliderFraction
-                                ) {
-                                    sliderState.value = sliderFraction
-                                }
-                            }
+                            // Controlled Slider(value = ...), NOT SliderState:
+                            // with an external SliderState synced in a
+                            // LaunchedEffect, the sync fought the drag gesture
+                            // — amounts updated on every drag event but the
+                            // thumb stayed put until the next tap set it
+                            // directly. A plain value-bound slider renders the
+                            // thumb at exactly the passed fraction, and every
+                            // drag event flows value -> payoffCents -> value,
+                            // keeping thumb, numbers and chips in lockstep.
                             Slider(
-                                state = sliderState,
+                                value = sliderFraction,
                                 onValueChange = {
                                     // round, don't truncate: truncation biases
                                     // every payoff one cent down.
                                     payoffCents = kotlin.math.round(it * debt.amountCents).toLong()
                                 },
+                                valueRange = 0f..1f,
                                 colors = SliderDefaults.colors(
                                     thumbColor = MaterialTheme.colorScheme.primary,
                                     activeTrackColor = MaterialTheme.colorScheme.primary,
