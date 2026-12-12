@@ -25,8 +25,8 @@ import dev.lciszewski27.whereismymoney.data.local.entity.PersonEntity
         PaymentEntity::class,
         ExchangeRateEntity::class
     ],
-    version = 3,
-    exportSchema = false
+    version = 4,
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
 
@@ -43,7 +43,7 @@ abstract class AppDatabase : RoomDatabase() {
         /**
          * Migration 1→2: Add categories table and categoryId column to debts.
          */
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     """
@@ -62,7 +62,7 @@ abstract class AppDatabase : RoomDatabase() {
         /**
          * Migration 2→3: Add payment ledger and persisted exchange rates.
          */
-        private val MIGRATION_2_3 = object : Migration(2, 3) {
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     """
@@ -95,6 +95,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migration 3→4: link each partial-payment remainder debt to the
+         * payment that spawned it (`debts.originPaymentId`), so reversing a
+         * partial payment can find and merge its remainder exactly. Existing
+         * rows get NULL (their remainders predate the link; reversal falls
+         * back to a deterministic amount match for those). No data is
+         * rewritten or dropped.
+         */
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `debts` ADD COLUMN `originPaymentId` TEXT DEFAULT NULL")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -102,7 +116,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "whereismymoney.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }

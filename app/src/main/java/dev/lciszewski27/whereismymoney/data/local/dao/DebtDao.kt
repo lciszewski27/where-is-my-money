@@ -52,8 +52,21 @@ interface DebtDao {
     @Query("DELETE FROM debts WHERE id = :id")
     suspend fun deleteById(id: String)
 
-    @Query("UPDATE debts SET isSettled = 1 WHERE personId = :personId")
-    suspend fun settleAllForPerson(personId: String)
+    // NOTE: there is deliberately no bulk "settle all" UPDATE here. Settling
+    // writes both the debt rows and their payment-ledger rows, so it lives in
+    // DebtRepositoryImpl inside a single Room transaction; a bare bulk UPDATE
+    // (the previous implementation) could mark debts settled with no payment
+    // rows if the process died between the two steps.
+
+    @Query("SELECT * FROM debts WHERE personId = :personId ORDER BY timestamp DESC")
+    suspend fun getByPerson(personId: String): List<DebtEntity>
+
+    @Query("SELECT * FROM debts WHERE personId = :personId AND isSettled = 0 ORDER BY timestamp DESC")
+    suspend fun getActiveByPerson(personId: String): List<DebtEntity>
+
+    /** The remainder debt spawned by partial payment [paymentId], if any. */
+    @Query("SELECT * FROM debts WHERE originPaymentId = :paymentId LIMIT 1")
+    suspend fun getByOriginPaymentId(paymentId: String): DebtEntity?
 
     @Query("SELECT COUNT(*) FROM debts WHERE personId = :personId AND isSettled = 0")
     suspend fun countActiveForPerson(personId: String): Int

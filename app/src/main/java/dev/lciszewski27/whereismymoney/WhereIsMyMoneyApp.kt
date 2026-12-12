@@ -59,6 +59,7 @@ class WhereIsMyMoneyApp : Application() {
 
         // ── Repository (bridges data & domain) ───────────────────────
         repository = DebtRepositoryImpl(
+            database = database,
             personDao = database.personDao(),
             debtDao = database.debtDao(),
             categoryDao = database.categoryDao(),

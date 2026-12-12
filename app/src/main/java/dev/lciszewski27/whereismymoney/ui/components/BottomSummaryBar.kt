@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.lciszewski27.whereismymoney.domain.model.DashboardSummary
+import dev.lciszewski27.whereismymoney.domain.util.MoneyFormatter
 import dev.lciszewski27.whereismymoney.ui.theme.LocalAnimationsEnabled
 import dev.lciszewski27.whereismymoney.ui.theme.MoneySpacing
 
@@ -99,6 +100,33 @@ fun BottomSummaryBar(
                     isPositive = summary.netBalanceCents >= 0,
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            // Amounts without an exchange rate are excluded from the totals
+            // above (never converted 1:1) — show them separately so the
+            // totals are not mistaken for complete.
+            if (summary.hasUnconvertedAmounts) {
+                Spacer(modifier = Modifier.height(MoneySpacing.xxs))
+                summary.unconvertedReceivablesCentsByCurrency.entries.sortedBy { it.key }
+                    .forEach { (currency, cents) ->
+                        Text(
+                            text = "+${MoneyFormatter.formatWithSymbol(cents, currency)} excluded — no exchange rate for $currency",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                summary.unconvertedPayablesCentsByCurrency.entries.sortedBy { it.key }
+                    .forEach { (currency, cents) ->
+                        Text(
+                            text = "-${MoneyFormatter.formatWithSymbol(cents, currency)} excluded — no exchange rate for $currency",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
             }
 
             Spacer(modifier = Modifier.height(MoneySpacing.xxs))

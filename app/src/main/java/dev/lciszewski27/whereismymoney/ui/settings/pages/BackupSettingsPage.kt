@@ -121,8 +121,12 @@ internal fun BackupSettingsPage(onEvent: (SettingsUiEvent) -> Unit) {
         Spacer(Modifier.height(8.dp))
 
         Text(
-            text = "All data is stored locally on this device. No cloud sync. " +
-                    "Backups include persons, debts, and categories.",
+            text = "All data is stored locally on this device. Automatic cloud " +
+                    "backup and device-to-device transfer are disabled, so " +
+                    "financial data never leaves without you. This export " +
+                    "(persons, debts, categories, payments, exchange rates) " +
+                    "is the only copy mechanism, and it runs only when you " +
+                    "start it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 12.dp)

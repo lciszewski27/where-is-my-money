@@ -24,4 +24,13 @@ interface PaymentDao {
 
     @Query("DELETE FROM payments WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("SELECT * FROM payments WHERE id = :id")
+    suspend fun getById(id: String): PaymentEntity?
+
+    @Query("SELECT * FROM payments WHERE debtId = :debtId ORDER BY timestamp DESC")
+    suspend fun getForDebt(debtId: String): List<PaymentEntity>
+
+    @Query("SELECT * FROM payments WHERE personId = :personId ORDER BY timestamp DESC")
+    suspend fun getForPerson(personId: String): List<PaymentEntity>
 }

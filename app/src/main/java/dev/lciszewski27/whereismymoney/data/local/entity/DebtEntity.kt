@@ -39,5 +39,14 @@ data class DebtEntity(
     val timestamp: Long = System.currentTimeMillis(),
     val dueDateMillis: Long? = null,
     val isSettled: Boolean = false,
-    val categoryId: String? = null
+    val categoryId: String? = null,
+    /**
+     * For a "remaining balance" debt spawned by a partial payment: the id of
+     * the [PaymentEntity] whose payment created this row. This link is what
+     * makes reversing that partial payment exact — the remainder can be
+     * found (and merged back into the original debt) instead of guessed by
+     * matching amounts. Null for ordinary debts and for remainders created
+     * before schema v4.
+     */
+    val originPaymentId: String? = null
 )

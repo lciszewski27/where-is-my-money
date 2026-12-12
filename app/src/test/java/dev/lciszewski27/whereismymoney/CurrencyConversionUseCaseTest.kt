@@ -19,8 +19,40 @@ class CurrencyConversionUseCaseTest {
     }
 
     @Test
-    fun convert_withoutRate_fallsBackToOneToOne() {
-        assertEquals(1000L, engine.convert(1000L, "EUR", "PLN"))
+    fun convert_withoutRate_returnsNullNotOneToOne() {
+        // 100 EUR must never silently become 100 PLN just because no rate
+        // is configured: null = "cannot convert", callers bucket it apart.
+        assertNull(engine.convert(1000L, "EUR", "PLN"))
+        assertNull(engine.convert(1000L, "PLN", "EUR"))
+    }
+
+    @Test
+    fun convert_jpyScaleFourToTwoDecimals() {
+        // 1000 JPY (scale 1) at 0.025 PLN/JPY = 25 PLN = 2500 PLN cents.
+        engine.setRate("JPY", "PLN", 0.025)
+        assertEquals(2500L, engine.convert(1000L, "JPY", "PLN"))
+        // And back: 2500 PLN cents = 25 PLN = 1000 JPY.
+        assertEquals(1000L, engine.convert(2500L, "PLN", "JPY"))
+    }
+
+    @Test
+    fun convert_roundsFractionalMinorUnits() {
+        engine.setRate("EUR", "PLN", 4.567)
+        // 3.33 EUR * 4.567 = 15.20811 PLN -> 1521 cents (rounded, not truncated).
+        assertEquals(1521L, engine.convert(333L, "EUR", "PLN"))
+        engine.setRate("USD", "PLN", 2.5)
+        // 1.01 USD * 2.5 = 2.525 PLN -> 253 cents (half rounds up).
+        assertEquals(253L, engine.convert(101L, "USD", "PLN"))
+    }
+
+    @Test
+    fun convert_missingRateInOneDirectionOnly() {
+        engine.setRate("EUR", "PLN", 4.5)
+        assertEquals(4500L, engine.convert(1000L, "EUR", "PLN"))
+        // No USD rate in either direction.
+        assertNull(engine.convert(1000L, "USD", "PLN"))
+        assertNull(engine.convert(1000L, "PLN", "USD"))
+        assertNull(engine.convert(1000L, "EUR", "USD"))
     }
 
     @Test

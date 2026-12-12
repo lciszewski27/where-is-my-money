@@ -9,13 +9,19 @@ import kotlin.math.roundToLong
 /**
  * Pure computation engine for currency conversions.
  * All exchange rates are stored locally and managed by the user.
- * Falls back to 1:1 when no rate is configured.
+ *
+ * When no rate connects two currencies, [convert] returns null — there is
+ * deliberately NO 1:1 fallback. Treating 100 EUR as 100 PLN just because no
+ * rate was configured silently corrupts every aggregate total; callers must
+ * handle the missing-rate case explicitly (exclude the amount from converted
+ * totals and surface it separately in its own currency).
  *
  * The rate table is immutable and swapped atomically: [convert] is called
  * from Room flow combinators on IO threads while [syncRates] rewrites the
  * table from the app-level collector. A plain [MutableList] would let a
- * reader observe the table mid-clear (transiently 1:1) or throw a
- * ConcurrentModificationException; a copy-on-write reference avoids both.
+ * reader observe the table mid-clear (transiently missing every rate) or
+ * throw a ConcurrentModificationException; a copy-on-write reference
+ * avoids both.
  */
 class CurrencyConversionUseCase {
 
@@ -23,23 +29,25 @@ class CurrencyConversionUseCase {
 
     /**
      * Convert [cents] in [fromCurrency] to the equivalent cents in [toCurrency].
-     * Fallback to 1:1 if no rate is found.
+     * Returns null when no direct or inverse rate connects the currencies —
+     * the caller must not treat the amount as converted.
      *
      * Rates express major-unit value (1 USD = 4 PLN), so the minor-unit
      * counts are applied explicitly: 1000 JPY (scale 1) at rate 0.025 is
      * 25 major PLN, i.e. 2500 PLN cents. Skipping this made JPY/HUF amounts
      * 100x off after conversion.
      */
-    fun convert(cents: Long, fromCurrency: String, toCurrency: String): Long {
+    fun convert(cents: Long, fromCurrency: String, toCurrency: String): Long? {
         if (fromCurrency == toCurrency) return cents
-        val rate = findRate(fromCurrency, toCurrency) ?: 1.0
+        val rate = findRate(fromCurrency, toCurrency) ?: return null
         val fromScale = MoneyFormatter.minorPerMajorOf(fromCurrency).toDouble()
         val toScale = MoneyFormatter.minorPerMajorOf(toCurrency).toDouble()
         return (cents * rate * toScale / fromScale).roundToLong()
     }
 
     /**
-     * Return the rate from [from] to [to]; null = fallback to 1:1.
+     * Return the rate from [from] to [to], or null when none is configured
+     * in either direction. Null means "cannot convert", never 1:1.
      */
     fun findRate(from: String, to: String): Double? {
         val snapshot = rates.get()

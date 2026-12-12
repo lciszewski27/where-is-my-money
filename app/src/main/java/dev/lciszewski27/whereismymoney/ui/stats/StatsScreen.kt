@@ -189,6 +189,28 @@ private fun StatsScreenContent(
             )
         }
 
+        // Amounts without an exchange rate are excluded from the converted
+        // totals above (never converted 1:1) — list them per currency.
+        if (stats.hasUnconvertedAmounts) {
+            Spacer(Modifier.height(MoneySpacing.xs))
+            stats.unconvertedActiveCentsByCurrency.entries.sortedBy { it.key }
+                .forEach { (currency, cents) ->
+                    Text(
+                        text = "${formatCents(cents, currency)} active excluded from totals — no exchange rate for $currency",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            stats.unconvertedSettledCentsByCurrency.entries.sortedBy { it.key }
+                .forEach { (currency, cents) ->
+                    Text(
+                        text = "${formatCents(cents, currency)} settled excluded from totals — no exchange rate for $currency",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+        }
+
         Spacer(Modifier.height(MoneySpacing.xs))
 
         // ── Section: Settle Up ───────────────────────────────────────

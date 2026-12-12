@@ -22,20 +22,21 @@ No accounts, no sync, no analytics.
 *   📊 **Smart dashboard:** at-a-glance receivables, payables, and net balance. Search people instantly and filter by *All*, *They Owe Me*, or *I Owe*.
 *   🗂️ **Expandable bottom drawer:** drag up from the summary bar to reveal upcoming repayments (sorted by due date, overdue flagged) and chronological activity history. Closes via drag, outside tap, top-bar tap, or system back.
 *   👤 **Intuitive contacts:** swipe right for *They Owe Me*, swipe left for *I Owe Them*. Deterministic color avatars per person; rename or delete people (deleting cascades to their debts).
-*   💱 **Multi-currency:** 17 built-in currencies, all amounts stored as `Long` in minor units. Default currency is taken from the system locale (USD fallback). Add custom local exchange rates for cross-currency totals.
+*   💱 **Multi-currency:** 17 built-in currencies, all amounts stored as `Long` in minor units. Default currency is taken from the system locale (USD fallback). Add custom local exchange rates for cross-currency totals. Amounts in a currency with no exchange rate are **never** silently treated as 1:1 — they are excluded from converted totals and shown separately per currency until you add a rate.
 *   📅 **Due dates & repayments:** optional due date per debt with overdue highlighting.
 *   🏷️ **Categories:** organize debts with custom categories (name + color), manageable from Settings.
-*   ✅ **Frictionless settlements:** toggle individual debts as paid, *Settle All* to clear a person's balance in one tap, or record a **partial payoff** via slider, quick-percentage chips, or exact amount — the original debt is marked settled and a new debt with the remaining amount is created, so history and stats stay intact.
+*   ✅ **Frictionless settlements:** settle individual debts, undo a settlement, or reverse a single payment from the ledger — each operation updates the debt and the payment history in one database transaction (never one without the other). *Settle All* clears a person's balance in one tap, and a **partial payoff** (slider, quick-percentage chips, or exact amount) marks the original debt settled, records the payment, and opens a linked remainder debt, so history and stats stay intact and any payment can be reversed exactly.
 *   📈 **Statistics screen:** overview cards, active-vs-settled distribution, and a monthly debt trend chart.
 *   🔔 **Share reminders:** compose and send an Android share intent with an outstanding-balance reminder directly to your contact.
 *   🎨 **Modern UI/UX:** Material 3 Expressive (morphing buttons, wavy progress, segmented lists) with Material You dynamic colors, light/dark/system themes, an AMOLED black mode, 4 color presets, Quicksand/system font choice, and an animations toggle.
-*   💾 **Local backups:** export and import full JSON backups (people, debts, categories) via Android's Storage Access Framework (SAF).
+*   💾 **Local backups:** export and import full JSON backups (people, debts, categories, payments, exchange rates) via Android's Storage Access Framework (SAF). Automatic Android cloud backup / device transfer is disabled for this financial data (see Privacy) — this manual export is the only backup path.
 *   📜 **About & open source:** contributor list plus a license screen generated at build time from the actual dependency graph (AboutLibraries plugin).
 
 ## 🔒 Privacy
 
 * No accounts, no cloud sync, no analytics or crash reporting.
 * Debts, people, categories, preferences, and backups never leave your device unless **you** export or share them.
+* **Android automatic backups are disabled for financial data.** The manifest sets `android:allowBackup="false"`, and both rule files (`data_extraction_rules.xml` for cloud backup *and* device-to-device transfer on Android 12+, `backup_rules.xml` as the legacy counterpart) explicitly exclude the Room database, the DataStore files, and shared preferences. So your ledger is not uploaded to Google Drive backups and is not silently copied to a new phone — the only copy that can leave the device is the manual JSON export in Settings → Backup & Data, which you start yourself via the system file picker. (Note: this protects against the OS backup mechanisms; it cannot protect data once *you* export a backup file somewhere, so treat exported JSON like cash.)
 * The manifest intentionally declares **no `INTERNET` permission**: the app cannot make a network call. Contributor pictures and the app icon ship as bundled drawables, so About renders fully offline.
 * `READ_CONTACTS` is requested only when you tap **Import from contacts**. The system picker returns just the contacts you selected, and names are stored locally like any other person.
 
@@ -48,7 +49,7 @@ Built with modern Android development principles, focusing on a lean APK and tra
 *   **UI:** Jetpack Compose (Material 3 Expressive). Images are bundled resources — no image-loading library and no network stack.
 *   **Navigation:** Navigation Compose with type-safe `@Serializable` routes (`Dashboard`, `PersonDetail(personId)`, `Settings`, `Stats`). Add/edit debt is a `ModalBottomSheet` hosted by the NavHost, not a route.
 *   **State:** per-screen immutable `UiState` + `StateFlow`, `UiEvent` sealed interfaces, one-shot effects via `SharedFlow`.
-*   **Database:** Room (KSP) with reactive `Flow`-based DAOs. Entities: `Person`, `Debt` (FK → person, `CASCADE` on delete), `Category`, `Payment` (audit ledger, FK → debt/person `CASCADE`), `ExchangeRate`. Entities are also `@Serializable` so the same models feed the JSON backup. Explicit `Migration` objects (`1→2`, `2→3`) preserve existing local data across upgrades.
+*   **Database:** Room (KSP) with reactive `Flow`-based DAOs. Entities: `Person`, `Debt` (FK → person, `CASCADE` on delete), `Category`, `Payment` (audit ledger, FK → debt/person `CASCADE`), `ExchangeRate`. Entities are also `@Serializable` so the same models feed the JSON backup. Explicit `Migration` objects (`1→2`, `2→3`, `3→4`) preserve existing local data across upgrades. Settlement operations (settle, partial payment, settle-all, undo, payment reversal) run as single Room transactions in the repository, so debt state and the payment ledger can never diverge mid-write.
 *   **Storage & prefs:** Jetpack DataStore Preferences (`primaryCurrency`, `dynamicColor`, theme mode, AMOLED, animations, color preset, app font) & `kotlinx.serialization` (routes + backups).
 *   **Licenses:** AboutLibraries Gradle plugin generates the in-app OSS license screen at build time.
 *   **Build:** Gradle with Kotlin DSL & Version Catalog (`gradle/libs.versions.toml`).

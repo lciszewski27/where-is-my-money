@@ -32,7 +32,11 @@ class StatsViewModel(
             val primaryCurrency = preferences.primaryCurrency.first()
             val stats = repository.getStatsSummary(primaryCurrency)
             val balances = repository.observePersonsWithBalance(primaryCurrency).first()
-                .filter { it.balanceCents != 0L }
+                // Persons with unconvertible debts are excluded from settle-up
+                // suggestions: their converted balance is partial, and netting
+                // it against others would suggest transfers that do not
+                // actually square the real balances.
+                .filter { it.balanceCents != 0L && it.unconvertedCurrencies.isEmpty() }
                 .map { person ->
                     SettleUpUseCase.Balance(
                         personId = person.id,

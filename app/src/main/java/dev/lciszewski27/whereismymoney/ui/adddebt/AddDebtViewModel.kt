@@ -261,9 +261,10 @@ class AddDebtViewModel(
                     val shares = currentSplitShares()
                     if (shares.isEmpty()) return@launch
                     val now = System.currentTimeMillis()
-                    for ((personId, shareCents) in shares) {
-                        if (shareCents <= 0) continue
-                        repository.insertDebt(
+                    val splitDebts = shares.mapNotNull { (personId, shareCents) ->
+                        if (shareCents <= 0) {
+                            null
+                        } else {
                             Debt(
                                 id = java.util.UUID.randomUUID().toString(),
                                 personId = personId,
@@ -276,8 +277,12 @@ class AddDebtViewModel(
                                 isSettled = false,
                                 categoryId = state.selectedCategoryId
                             )
-                        )
+                        }
                     }
+                    if (splitDebts.isEmpty()) return@launch
+                    // All-or-nothing: a failure mid-split must not leave a
+                    // partial group of debts behind.
+                    repository.insertDebtsAtomically(splitDebts)
                     _dismiss.emit(Unit)
                     return@launch
                 }
@@ -289,19 +294,22 @@ class AddDebtViewModel(
                     return@launch
                 }
 
+                // A brand-new person is inserted together with their first
+                // debt in one transaction below (see insertDebtsAtomically),
+                // so a failed debt insert cannot orphan the person row.
+                var newPerson: Person? = null
                 val personId = when {
                     state.isEditing -> existingToEdit?.personId ?: return@launch
                     state.selectedPersonId != null -> state.selectedPersonId
                     else -> {
-                        // Create new person
-                        val newPerson = Person(
+                        val created = Person(
                             id = java.util.UUID.randomUUID().toString(),
                             name = state.newPersonName.trim(),
                             colorSeed = System.currentTimeMillis(),
                             createdAt = System.currentTimeMillis()
                         )
-                        repository.insertPerson(newPerson)
-                        newPerson.id
+                        newPerson = created
+                        created.id
                     }
                 }
 
@@ -330,7 +338,7 @@ class AddDebtViewModel(
                         )
                     )
                 } else {
-                    repository.insertDebt(debt)
+                    repository.insertDebtsAtomically(listOf(debt), newPerson)
                 }
 
                 _dismiss.emit(Unit)

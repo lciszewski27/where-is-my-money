@@ -3,8 +3,6 @@ package dev.lciszewski27.whereismymoney.ui.person
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.lciszewski27.whereismymoney.data.local.preferences.UserPreferencesDataStore
-import dev.lciszewski27.whereismymoney.domain.model.Payment
-import dev.lciszewski27.whereismymoney.domain.model.PaymentKind
 import dev.lciszewski27.whereismymoney.domain.repository.DebtRepository
 import dev.lciszewski27.whereismymoney.domain.usecase.GetPersonDetailUseCase
 import dev.lciszewski27.whereismymoney.domain.util.ReminderMessage
@@ -20,6 +18,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class PersonDetailViewModel(
@@ -44,6 +44,14 @@ class PersonDetailViewModel(
     private val _shareIntent = MutableSharedFlow<String>()
     val shareIntent: SharedFlow<String> = _shareIntent.asSharedFlow()
 
+    /**
+     * Serializes settlement operations: a second tap while a settle/partial/
+     * undo is still running queues behind it and then no-ops in the
+     * repository (the debt is already in the target state) instead of
+     * recording a duplicate payment.
+     */
+    private val settlementMutex = Mutex()
+
     init {
         observePerson()
     }
@@ -65,6 +73,7 @@ class PersonDetailViewModel(
                             payments = data.payments,
                             netCents = data.netCents,
                             netCurrency = data.netCurrency,
+                            unconvertedNetCentsByCurrency = data.unconvertedNetCentsByCurrency,
                             confirmBeforeSettle = confirm,
                             isLoading = false
                         )
@@ -81,22 +90,12 @@ class PersonDetailViewModel(
 
             is PersonDetailUiEvent.SettleAll -> {
                 viewModelScope.launch {
-                    val active = repository.observeDebtsForPerson(personId).first()
-                        .filter { !it.isSettled }
-                    repository.settleAllForPerson(personId)
-                    val now = System.currentTimeMillis()
-                    for (debt in active) {
-                        repository.recordPayment(
-                            Payment(
-                                id = java.util.UUID.randomUUID().toString(),
-                                debtId = debt.id,
-                                personId = personId,
-                                amountCents = debt.amountCents,
-                                currency = debt.currency,
-                                timestamp = now,
-                                kind = PaymentKind.SETTLE_ALL
-                            )
-                        )
+                    settlementMutex.withLock {
+                        // One repository call: settling every debt and writing
+                        // its SETTLE_ALL payment happen in a single Room
+                        // transaction (previously two separate steps that a
+                        // failure could split apart).
+                        repository.settleAllForPerson(personId)
                     }
                 }
             }
@@ -119,23 +118,30 @@ class PersonDetailViewModel(
                 }
             }
 
-            is PersonDetailUiEvent.ToggleSettled -> {
+            is PersonDetailUiEvent.SettleDebt -> {
                 viewModelScope.launch {
-                    val debt = repository.getDebt(event.debtId) ?: return@launch
-                    val settling = !debt.isSettled
-                    repository.updateDebt(debt.copy(isSettled = settling))
-                    if (settling) {
-                        repository.recordPayment(
-                            Payment(
-                                id = java.util.UUID.randomUUID().toString(),
-                                debtId = debt.id,
-                                personId = personId,
-                                amountCents = debt.amountCents,
-                                currency = debt.currency,
-                                timestamp = System.currentTimeMillis(),
-                                kind = PaymentKind.FULL
-                            )
-                        )
+                    settlementMutex.withLock {
+                        repository.settleDebt(event.debtId)
+                    }
+                }
+            }
+
+            is PersonDetailUiEvent.UndoSettlement -> {
+                viewModelScope.launch {
+                    settlementMutex.withLock {
+                        // Reverses the settlement payment and reopens the
+                        // debt — the old toggle only flipped the flag back,
+                        // leaving the payment in the ledger, so re-settling
+                        // recorded it a second time.
+                        repository.undoSettlement(event.debtId)
+                    }
+                }
+            }
+
+            is PersonDetailUiEvent.ReversePayment -> {
+                viewModelScope.launch {
+                    settlementMutex.withLock {
+                        repository.reversePayment(event.paymentId)
                     }
                 }
             }
@@ -155,46 +161,11 @@ class PersonDetailViewModel(
 
             is PersonDetailUiEvent.PartialSettle -> {
                 viewModelScope.launch {
-                    val debt = repository.getDebt(event.debtId) ?: return@launch
-                    if (event.amountCents >= debt.amountCents) {
-                        // Full settle
-                        repository.updateDebt(debt.copy(isSettled = true))
-                        repository.recordPayment(
-                            Payment(
-                                id = java.util.UUID.randomUUID().toString(),
-                                debtId = debt.id,
-                                personId = personId,
-                                amountCents = debt.amountCents,
-                                currency = debt.currency,
-                                timestamp = System.currentTimeMillis(),
-                                kind = PaymentKind.FULL
-                            )
-                        )
-                    } else if (event.amountCents > 0) {
-                        // Partial settle: mark the original debt as settled (preserves base amount for history/stats)
-                        repository.updateDebt(debt.copy(isSettled = true))
-                        repository.recordPayment(
-                            Payment(
-                                id = java.util.UUID.randomUUID().toString(),
-                                debtId = debt.id,
-                                personId = personId,
-                                amountCents = event.amountCents,
-                                currency = debt.currency,
-                                timestamp = System.currentTimeMillis(),
-                                kind = PaymentKind.PARTIAL
-                            )
-                        )
-                        // Create a new debt with the REMAINING amount so current balance
-                        // reflects correctly. Keep the original description, the
-                        // due date and the category: a partial payoff does not
-                        // turn the open balance into a different transaction.
-                        val remainingDebt = debt.copy(
-                            id = java.util.UUID.randomUUID().toString(),
-                            amountCents = debt.amountCents - event.amountCents,
-                            timestamp = System.currentTimeMillis(),
-                            isSettled = false
-                        )
-                        repository.insertDebt(remainingDebt)
+                    settlementMutex.withLock {
+                        // One transactional repository call: settle original +
+                        // PARTIAL payment + linked remainder debt, or nothing.
+                        // An amount covering the debt settles it in full.
+                        repository.makePartialPayment(event.debtId, event.amountCents)
                     }
                 }
             }

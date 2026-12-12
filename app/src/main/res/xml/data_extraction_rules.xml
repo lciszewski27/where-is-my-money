@@ -1,19 +1,27 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Privacy policy: the Room database (debts, payments, people, exchange
+  rates), DataStore preferences and any files are private financial data.
+  They must NEVER be uploaded to cloud backup or transferred to another
+  device implicitly. `android:allowBackup="false"` in the manifest already
+  disables Auto Backup; these excludes are the second, explicit layer so
+  the data stays excluded even if allowBackup is ever turned back on.
+  The user-controlled backup path is the in-app JSON export (SAF), which
+  does not go through this mechanism.
+  Domains: database = whereismymoney.db (+ -wal/-shm), file = files/
+  (incl. datastore/user_preferences), sharedpref = shared_prefs/.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="database" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </device-transfer>
-    -->
 </data-extraction-rules>

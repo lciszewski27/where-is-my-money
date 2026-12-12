@@ -11,9 +11,18 @@
          to read their display names on older providers. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+    <!--
+      Financial data must never leave the device implicitly:
+      allowBackup=false turns Android Auto Backup (cloud) off entirely, and
+      the extraction/backup rules below additionally exclude the database,
+      files (DataStore) and shared preferences from BOTH cloud backup and
+      device-to-device transfer — so re-enabling allowBackup later still
+      cannot leak the ledger. The only way data leaves the device is the
+      user-initiated JSON export via the system file picker (SAF).
+    -->
     <application
         android:name=".WhereIsMyMoneyApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"

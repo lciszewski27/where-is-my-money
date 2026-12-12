@@ -8,8 +8,17 @@ data class Person(
     val name: String,
     val colorSeed: Long,
     val createdAt: Long,
+    /**
+     * Net balance in [currency], computed ONLY from debts that could be
+     * converted into [currency]. Debts in currencies with no exchange rate
+     * are excluded (never converted 1:1) and reported in
+     * [unconvertedCurrencies] instead, so a zero balance here does not by
+     * itself mean "settled" when [unconvertedCurrencies] is non-empty.
+     */
     val balanceCents: Long = 0L,
-    val currency: String = ""
+    val currency: String = "",
+    /** Currencies of this person's active debts that have no rate into [currency]. */
+    val unconvertedCurrencies: List<String> = emptyList()
 ) {
     companion object {
         /** User-facing "create a new contact" placeholder. */

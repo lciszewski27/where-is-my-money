@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.MoneyOff
 import androidx.compose.material3.AlertDialog
@@ -540,6 +541,7 @@ fun PersonDetailScreen(
                         person = person,
                         netCents = uiState.netCents,
                         netCurrency = uiState.netCurrency,
+                        unconvertedNetCentsByCurrency = uiState.unconvertedNetCentsByCurrency,
                         activeCount = uiState.debts.count { !it.isSettled },
                         onEditClick = { showEditPersonDialog = true }
                     )
@@ -599,7 +601,15 @@ fun PersonDetailScreen(
                 items(uiState.debts, key = { it.id }) { debt ->
                     DebtItem(
                         debt = debt,
-                        onToggleSettled = { onEvent(PersonDetailUiEvent.ToggleSettled(debt.id)) },
+                        onSettleOrUndo = {
+                            onEvent(
+                                if (debt.isSettled) {
+                                    PersonDetailUiEvent.UndoSettlement(debt.id)
+                                } else {
+                                    PersonDetailUiEvent.SettleDebt(debt.id)
+                                }
+                            )
+                        },
                         onDelete = { debtPendingDelete = debt },
                         onSplitPayoff = { splitPayoffDebtId = debt.id },
                         onEditDebt = { onEvent(PersonDetailUiEvent.EditDebt(debt.id)) }
@@ -631,7 +641,10 @@ fun PersonDetailScreen(
                 }
             } else {
                 items(uiState.payments, key = { it.id }) { payment ->
-                    PaymentItem(payment = payment)
+                    PaymentItem(
+                        payment = payment,
+                        onReverse = { onEvent(PersonDetailUiEvent.ReversePayment(payment.id)) }
+                    )
                 }
             }
         }
@@ -643,6 +656,7 @@ private fun ProfileHeader(
     person: Person,
     netCents: Long,
     netCurrency: String,
+    unconvertedNetCentsByCurrency: Map<String, Long> = emptyMap(),
     activeCount: Int,
     onEditClick: () -> Unit
 ) {
@@ -690,6 +704,17 @@ private fun ProfileHeader(
             color = balanceColor
         )
 
+        // Amounts without an exchange rate are NOT in the balance above
+        // (and never silently converted 1:1) — list them separately.
+        unconvertedNetCentsByCurrency.entries.sortedBy { it.key }.forEach { (currency, cents) ->
+            Text(
+                text = "${MoneyFormatter.formatWithSymbol(cents, currency)} excluded — no exchange rate for $currency",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = MoneySpacing.xxs)
+            )
+        }
+
         Spacer(Modifier.height(MoneySpacing.xs))
 
         Surface(
@@ -710,7 +735,7 @@ private fun ProfileHeader(
 @Composable
 private fun DebtItem(
     debt: Debt,
-    onToggleSettled: () -> Unit,
+    onSettleOrUndo: () -> Unit,
     onDelete: () -> Unit,
     onSplitPayoff: () -> Unit,
     onEditDebt: () -> Unit
@@ -803,10 +828,12 @@ private fun DebtItem(
             }
         },
         leadingContent = {
-            IconButton(onClick = onToggleSettled) {
+            // Explicit operations, not a blind toggle: settling records a
+            // payment, undoing reverses it (see PersonDetailViewModel).
+            IconButton(onClick = onSettleOrUndo) {
                 Icon(
                     if (debt.isSettled) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-                    contentDescription = null,
+                    contentDescription = if (debt.isSettled) "Undo settlement" else "Settle debt",
                     tint = if (debt.isSettled) MaterialTheme.colorScheme.tertiary
                     else MaterialTheme.colorScheme.outline,
                     modifier = Modifier.size(28.dp)
@@ -860,6 +887,7 @@ private fun formatTimestamp(epoch: Long): String {
 @Composable
 private fun PaymentItem(
     payment: Payment,
+    onReverse: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val currencySymbol = CurrencyInfo.fromCode(payment.currency).symbol
@@ -883,6 +911,16 @@ private fun PaymentItem(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        },
+        trailingContent = {
+            IconButton(onClick = onReverse) {
+                Icon(
+                    Icons.Filled.Undo,
+                    contentDescription = "Reverse payment",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         },
         colors = ListItemDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surface

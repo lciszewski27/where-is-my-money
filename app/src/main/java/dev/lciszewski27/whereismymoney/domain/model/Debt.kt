@@ -16,7 +16,9 @@ data class Debt(
     val timestamp: Long,
     val dueDateMillis: Long?,
     val isSettled: Boolean,
-    val categoryId: String? = null
+    val categoryId: String? = null,
+    /** Payment that spawned this remaining-balance debt, if any (see repository reversal logic). */
+    val originPaymentId: String? = null
 ) {
     /**
      * Human-readable major-unit amount (e.g. "12.50" for 1250 cents of a

@@ -57,6 +57,11 @@ kotlin {
     }
 }
 
+ksp {
+    // Export Room schemas so migrations are reviewable and testable.
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.foundation)

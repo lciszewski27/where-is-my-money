@@ -764,7 +764,10 @@ private fun PersonCard(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = if (person.balanceCents == 0L) "Settled"
+                    // A zero converted balance with unconvertible debts is
+                    // NOT settled — say so instead of hiding those amounts.
+                    text = if (person.balanceCents == 0L && person.unconvertedCurrencies.isEmpty()) "Settled"
+                    else if (person.balanceCents == 0L) "No exchange rate"
                     else if (isPositive) "Owes you"
                     else "You owe",
                     style = MaterialTheme.typography.labelSmall,
@@ -777,6 +780,13 @@ private fun PersonCard(
                     fontWeight = FontWeight.Black,
                     color = balanceColor
                 )
+                if (person.unconvertedCurrencies.isNotEmpty()) {
+                    Text(
+                        text = "+ amounts in ${person.unconvertedCurrencies.joinToString(", ")} excluded (no rate)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
 
             Spacer(Modifier.width(MoneySpacing.xs))

@@ -169,23 +169,9 @@ class DashboardViewModel(
             }
             is DashboardUiEvent.SettlePerson -> {
                 viewModelScope.launch {
-                    val active = repository.observeDebtsForPerson(event.personId).first()
-                        .filter { !it.isSettled }
+                    // Single transactional call: every active debt is settled
+                    // and gets its SETTLE_ALL payment, or none of them do.
                     repository.settleAllForPerson(event.personId)
-                    val now = System.currentTimeMillis()
-                    for (debt in active) {
-                        repository.recordPayment(
-                            Payment(
-                                id = java.util.UUID.randomUUID().toString(),
-                                debtId = debt.id,
-                                personId = event.personId,
-                                amountCents = debt.amountCents,
-                                currency = debt.currency,
-                                timestamp = now,
-                                kind = PaymentKind.SETTLE_ALL
-                            )
-                        )
-                    }
                 }
             }
             is DashboardUiEvent.DeletePerson -> {

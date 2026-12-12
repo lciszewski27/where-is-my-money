@@ -10,13 +10,20 @@ import kotlinx.coroutines.flow.combine
 
 /**
  * Combined person info + their unsettled debts + computed net.
+ *
+ * [netCents] is converted into the primary currency using only debts that
+ * have an exchange rate. Debts without a rate are excluded from the net
+ * (never converted 1:1) and reported per currency in
+ * [unconvertedNetCentsByCurrency] (signed: + they owe me, − I owe them,
+ * in that currency's own minor units).
  */
 data class PersonDetailData(
     val person: Person?,
     val debts: List<Debt>,
     val payments: List<Payment> = emptyList(),
     val netCents: Long = 0L,
-    val netCurrency: String = "PLN"
+    val netCurrency: String = "PLN",
+    val unconvertedNetCentsByCurrency: Map<String, Long> = emptyMap()
 )
 
 /**
@@ -34,25 +41,34 @@ class GetPersonDetailUseCase(
             repository.observeDebtsForPerson(personId),
             repository.observePaymentsForPerson(personId)
         ) { person, debts, payments ->
-            val net = debts
-                .filter { !it.isSettled }
-                .sumOf {
-                    val converted = currencyConversion.convert(
-                        cents = it.amountCents,
-                        fromCurrency = it.currency,
-                        toCurrency = primaryCurrency
-                    )
-                    when (it.type) {
-                        DebtType.THEY_OWE_ME -> converted
-                        DebtType.I_OWE_THEM -> -converted
+            var net = 0L
+            val unconverted = mutableMapOf<String, Long>()
+            for (debt in debts.filter { !it.isSettled }) {
+                val signedAmount = when (debt.type) {
+                    DebtType.THEY_OWE_ME -> debt.amountCents
+                    DebtType.I_OWE_THEM -> -debt.amountCents
+                }
+                val convertedMagnitude = currencyConversion.convert(
+                    cents = debt.amountCents,
+                    fromCurrency = debt.currency,
+                    toCurrency = primaryCurrency
+                )
+                if (convertedMagnitude == null) {
+                    unconverted.merge(debt.currency, signedAmount, Long::plus)
+                } else {
+                    net += when (debt.type) {
+                        DebtType.THEY_OWE_ME -> convertedMagnitude
+                        DebtType.I_OWE_THEM -> -convertedMagnitude
                     }
                 }
+            }
             PersonDetailData(
                 person = person,
                 debts = debts,
                 payments = payments,
                 netCents = net,
-                netCurrency = primaryCurrency
+                netCurrency = primaryCurrency,
+                unconvertedNetCentsByCurrency = unconverted
             )
         }
     }
