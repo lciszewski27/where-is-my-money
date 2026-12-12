@@ -13,7 +13,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -123,12 +122,15 @@ fun DashboardScreen(
     modifier: Modifier = Modifier
 ) {
     val animationsEnabled = LocalAnimationsEnabled.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
-        snapAnimationSpec = if (animationsEnabled) spring(
-            dampingRatio = 0.7f,
-            stiffness = 300f
-        ) else snap()
-    )
+    // Default exitUntilCollapsed behavior (default fling + snap specs).
+    // A custom slow spring snap here made the bar settle long after the
+    // fling ended, which read as the scroll itself being held back;
+    // animations-off keeps the instant snap.
+    val scrollBehavior = if (animationsEnabled) {
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    } else {
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(snapAnimationSpec = snap())
+    }
     // Saveable so an open dialog/drawer survives rotation.
     var showNewPersonDialog by rememberSaveable { mutableStateOf(false) }
     var isDrawerExpanded by rememberSaveable { mutableStateOf(false) }
@@ -325,43 +327,25 @@ fun DashboardScreen(
                             }
                         }
                         items(uiState.persons, key = { it.id }) { person ->
-                            // M3 Expressive entrance: bouncy spring slide from
-                            // below, staggered per row instead of one fixed
-                            // tween for the whole list.
-                            var appeared by remember(person.id) { mutableStateOf(!animationsEnabled) }
-                            LaunchedEffect(person.id, animationsEnabled) {
-                                if (!appeared) {
-                                    kotlinx.coroutines.delay(
-                                        (uiState.persons.indexOfFirst { it.id == person.id }
-                                            .coerceAtLeast(0) * 40L)
-                                            .coerceAtMost(320L)
+                            // No per-row entrance animation here on purpose:
+                            // LazyColumn disposes off-screen items, so a
+                            // remember(key) "appeared" flag resets and the
+                            // slide-in replays for every row entering the
+                            // viewport. During a hard fling that made the
+                            // list height keep changing under the gesture —
+                            // scrolling felt heavy and never reached the end.
+                            // Rows render at full height immediately; the
+                            // screen-level animations (FAB, drawer) remain.
+                            SwipeablePersonCard(
+                                person = person,
+                                onClick = { onEvent(DashboardUiEvent.OpenPerson(person.id)) }
+                            ) { type ->
+                                onEvent(
+                                    DashboardUiEvent.QuickAddDebt(
+                                        person.id,
+                                        type
                                     )
-                                    appeared = true
-                                }
-                            }
-                            AnimatedVisibility(
-                                visible = appeared,
-                                enter = if (animationsEnabled) {
-                                    fadeIn(spring(dampingRatio = 0.8f, stiffness = 300f)) +
-                                            slideInVertically(
-                                                animationSpec = spring(
-                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                    stiffness = Spring.StiffnessMediumLow
-                                                )
-                                            ) { it / 3 }
-                                } else EnterTransition.None
-                            ) {
-                                SwipeablePersonCard(
-                                    person = person,
-                                    onClick = { onEvent(DashboardUiEvent.OpenPerson(person.id)) }
-                                ) { type ->
-                                    onEvent(
-                                        DashboardUiEvent.QuickAddDebt(
-                                            person.id,
-                                            type
-                                        )
-                                    )
-                                }
+                                )
                             }
                         }
                     }
