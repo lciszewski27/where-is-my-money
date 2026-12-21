@@ -91,6 +91,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -129,6 +131,7 @@ fun DashboardScreen(
     modifier: Modifier = Modifier
 ) {
     val animationsEnabled = LocalAnimationsEnabled.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     // Default exitUntilCollapsed behavior (default fling + snap specs).
     // A custom slow spring snap here made the bar settle long after the
     // fling ended, which read as the scroll itself being held back;
@@ -387,7 +390,10 @@ fun DashboardScreen(
                             ) {
                                 SwipeablePersonCard(
                                     person = person,
-                                    onClick = { onEvent(DashboardUiEvent.OpenPerson(person.id)) }
+                                    onClick = {
+                                        keyboardController?.hide()
+                                        onEvent(DashboardUiEvent.OpenPerson(person.id))
+                                    }
                                 ) { type ->
                                     onEvent(
                                         DashboardUiEvent.QuickAddDebt(
@@ -450,6 +456,18 @@ private fun DashboardTopAppBar(
     var isSearchActive by remember { mutableStateOf(false) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val searchBarState = rememberSearchBarState()
+    val searchFocusRequester = remember { FocusRequester() }
+
+    // Opening search must land straight in typing: focus the field and
+    // show the keyboard immediately, instead of making the user tap the
+    // field a second time while the keyboard stays closed.
+    LaunchedEffect(isSearchActive) {
+        if (isSearchActive) {
+            kotlinx.coroutines.delay(80)
+            runCatching { searchFocusRequester.requestFocus() }
+            keyboardController?.show()
+        }
+    }
     val textFieldState = rememberTextFieldState(initialText = searchQuery)
 
     LaunchedEffect(searchQuery) {
@@ -488,6 +506,7 @@ private fun DashboardTopAppBar(
                             leadingIcon = {
                                 IconButton(
                                     onClick = {
+                                        keyboardController?.hide()
                                         isSearchActive = false
                                         onClearSearch()
                                     },
@@ -509,7 +528,8 @@ private fun DashboardTopAppBar(
                                     }
                                 }
                             },
-                            enabled = !isDrawerExpanded
+                            enabled = !isDrawerExpanded,
+                            modifier = Modifier.focusRequester(searchFocusRequester)
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),

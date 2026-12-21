@@ -52,6 +52,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -142,6 +148,22 @@ internal fun NewPersonDialog(
         if (typedIsNewName) add(trimmedQuery)
     }.distinctBy { it.lowercase() }
 
+    // Adding must be one smooth motion: the dialog opens with the keyboard
+    // already up and the field focused (type a name straight away), Done on
+    // the keyboard confirms immediately, and picking a contact dismisses
+    // the keyboard so the list and the confirm button are reachable.
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val nameFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(80)
+        runCatching { nameFocusRequester.requestFocus() }
+        keyboardController?.show()
+    }
+    val confirmAdd = {
+        if (plannedNames.size == 1) onCreatePerson(plannedNames.first())
+        else onImportContacts(plannedNames)
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -157,11 +179,17 @@ internal fun NewPersonDialog(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text("Search contacts or type a name") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = { if (plannedNames.isNotEmpty()) confirmAdd() }
+                    ),
                     leadingIcon = {
                         Icon(Icons.Filled.PersonSearch, contentDescription = null)
                     },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(nameFocusRequester),
                     shape = MaterialTheme.shapes.large
                 )
 
@@ -284,6 +312,7 @@ internal fun NewPersonDialog(
                                                 selectedNames + contact.name
                                             }
                                             query = ""
+                                            keyboardController?.hide()
                                         }
                                         .padding(
                                             horizontal = MoneySpacing.xs,
@@ -331,10 +360,7 @@ internal fun NewPersonDialog(
         },
         confirmButton = {
             Button(
-                onClick = {
-                    if (plannedNames.size == 1) onCreatePerson(plannedNames.first())
-                    else onImportContacts(plannedNames)
-                },
+                onClick = confirmAdd,
                 enabled = plannedNames.isNotEmpty(),
                 shape = MaterialTheme.shapes.medium
             ) {
