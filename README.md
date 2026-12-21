@@ -1,3 +1,12 @@
+<p align="center">
+  <a href="https://keepandroidopen.org/">
+    <img src="https://img.shields.io/badge/Keep_Android_Open-Google_must_not_lock_down_Android-d32f2f?style=for-the-badge&labelColor=1b1b1b" alt="Keep Android Open" />
+  </a>
+</p>
+
+> [!WARNING]
+> Starting in 2027, Google will require every Android developer to register centrally with Google before their apps can be installed on any device — including sideloaded, hobbyist, and open-source apps. Learn more and take action at **[keepandroidopen.org](https://keepandroidopen.org/)**.
+
 # 💸 Where is my money?
 
 **A private, offline-first Android app for tracking shared expenses, IOUs, and debts with friends and family.**
